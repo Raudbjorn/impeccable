@@ -103,13 +103,16 @@ describe('rewritePluginAgentMarkdown', () => {
     '--prompt "<the prompt used>"` so the prompt lives inside the image itself. The build thread ' +
     'composes what you made.';
 
-  test('rewrites agent instructions to the quoted plugin-root variable form', () => {
+  test('rewrites agent instructions to the quoted parent-supplied-path placeholder form', () => {
     // A spawned agent never loads SKILL.md, so the <skill-base-dir> token
-    // Setup defines is unresolvable in its prompt. Claude Code substitutes
-    // ${CLAUDE_PLUGIN_ROOT} inline in plugin agent content.
+    // Setup defines is unresolvable in its prompt. ${CLAUDE_PLUGIN_ROOT}
+    // was the previous form but does not expand reliably in spawned agent
+    // prompts (anthropics/claude-code#65768). The parent-supplied absolute
+    // path placeholder is the only supported agent contract; the build
+    // thread fills it at spawn time from {{scripts_path}}.
     const output = rewritePluginAgentMarkdown(sourceStep);
     expect(output).toContain(
-      'run `node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/embed-prompt.mjs" <asset> --prompt "<the prompt used>"`',
+      'run `node "<impeccable-scripts-path>/embed-prompt.mjs" <asset> --prompt "<the prompt used>"`',
     );
   });
 
@@ -121,10 +124,14 @@ describe('rewritePluginAgentMarkdown', () => {
     );
   });
 
-  test('never emits the skill-base-dir token into an agent file', () => {
+  test('never emits the skill-base-dir token or ${CLAUDE_PLUGIN_ROOT} into an agent file', () => {
     const output = rewritePluginAgentMarkdown(sourceStep);
     expect(output).not.toContain('<skill-base-dir>');
     expect(output).not.toContain(CLAUDE_PROJECT_SCRIPTS_PATH);
+    // anthropics/claude-code#65768: spawned agents observed receiving the
+    // literal; the rewrite must drop it entirely from agent commands.
+    expect(output).not.toContain('${CLAUDE_PLUGIN_ROOT}');
+    expect(output).not.toContain('CLAUDE_PLUGIN_ROOT');
   });
 
   test('closes the file with the path note, exactly once', () => {
@@ -138,9 +145,9 @@ describe('rewritePluginAgentMarkdown', () => {
   });
 
   test('the path note survives verifyPluginAgentRewrite', () => {
-    // The note explains the skill-base-dir contrast without naming the token,
-    // because the verifier rejects that string in an agent file. Naming it
-    // would fail the build on the note itself.
+    // The note explains the parent-supplied-path contract without naming
+    // the <skill-base-dir> token, because the verifier rejects that string
+    // in an agent file. Naming it would fail the build on the note itself.
     const output = rewritePluginAgentMarkdown(sourceStep);
     const notePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'impeccable-agent-note-')), 'agent.md');
     fs.writeFileSync(notePath, output);
@@ -149,6 +156,17 @@ describe('rewritePluginAgentMarkdown', () => {
 
   test('does not add the path note to skill reference files', () => {
     expect(rewritePluginMarkdown(sourceStep)).not.toContain('Script paths above resolve');
+  });
+
+  test('rewrites an existing ${CLAUDE_PLUGIN_ROOT} form (re-rewrite path)', () => {
+    // A tree that was rewritten under the previous contract still ships the
+    // ${CLAUDE_PLUGIN_ROOT} literal until a rebuild re-runs the rewrite.
+    // The rewrite must collapse that literal back to the placeholder form
+    // so the verifier stops complaining.
+    const stale = 'run `node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/comp-spec.mjs" --crop x`';
+    const output = rewritePluginAgentMarkdown(stale);
+    expect(output).toContain('run `node "<impeccable-scripts-path>/comp-spec.mjs" --crop x`');
+    expect(output).not.toContain('CLAUDE_PLUGIN_ROOT');
   });
 });
 
@@ -202,11 +220,24 @@ describe('verifyPluginAgentRewrite', () => {
     const file = path.join(root, 'truncated.md');
     fs.writeFileSync(
       file,
-      'run `node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/embed-prompt.mjs" <a>`, then '
-      + '`node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/generate-image.'
+      'run `node "<impeccable-scripts-path>/embed-prompt.mjs" <a>`, then '
+      + '`node "<impeccable-scripts-path>/generate-image.'
       + AGENT_EMBED_FALLBACK,
     );
     expect(() => verifyPluginAgentRewrite(file)).toThrow(/truncated script path/);
+  });
+
+  test('rejects an agent file that still carries the ${CLAUDE_PLUGIN_ROOT} literal', () => {
+    // anthropics/claude-code#65768 observed spawned subagents receiving
+    // the literal ${CLAUDE_PLUGIN_ROOT}. The verifier must refuse a tree
+    // whose rewrite left that literal in place (caught here as a final
+    // guard; rewritePluginAgentMarkdown should have collapsed it first).
+    const file = path.join(root, 'literal.md');
+    fs.writeFileSync(
+      file,
+      'run `node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/comp-spec.mjs" --crop x`',
+    );
+    expect(() => verifyPluginAgentRewrite(file)).toThrow(/CLAUDE_PLUGIN_ROOT/);
   });
 });
 
@@ -259,7 +290,7 @@ describe('rewritePluginMarkdownTree', () => {
     rewritePluginMarkdownTree(agentsDir, rewritePluginAgentMarkdown);
 
     expect(fs.readFileSync(path.join(agentsDir, 'impeccable-asset-producer.md'), 'utf-8')).toBe(
-      'run `node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/embed-prompt.mjs" <asset>`'
+      'run `node "<impeccable-scripts-path>/embed-prompt.mjs" <asset>`'
       + AGENT_PATH_NOTE,
     );
   });
@@ -268,7 +299,6 @@ describe('rewritePluginMarkdownTree', () => {
     expect(() => rewritePluginMarkdownTree(path.join(root, 'does-not-exist'))).not.toThrow();
   });
 });
-
 describe('verifyPluginSkillRewrite', () => {
   let root;
 

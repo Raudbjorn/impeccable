@@ -149,8 +149,11 @@ export function evaluateIssue(issue, options = {}) {
   base.aiAssisted = AI_DISCLOSURE.test(body);
   if (base.aiAssisted && !labels.has(AI_LABEL)) base.labelsToAdd.push(AI_LABEL);
   if (!base.aiAssisted && labels.has(AI_LABEL)) base.labelsToRemove.push(AI_LABEL);
-
   if (maintainers.has(author) || EXEMPT_ASSOCIATIONS.has(issue.authorAssociation)) {
+    return { ...base, exempt: true };
+  }
+
+  if (issue.isPullRequest) {
     return { ...base, exempt: true };
   }
 

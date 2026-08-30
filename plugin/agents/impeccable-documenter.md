@@ -28,4 +28,4 @@ Expect: the project root; the artifact path(s); the direction contract text (THE
 
 Return: the file paths written, a five-line summary of the recorded system (palette strategy, type ramp shape, named rules), and one line naming anything in the build you deliberately did not canonize and why. No other prose.
 
-Script paths above resolve against `$CLAUDE_PLUGIN_ROOT` because this file is loaded as a plugin agent, and a spawned agent never loads SKILL.md. The skill reference docs resolve the same scripts against the skill base directory Setup defines. The two forms are the loader contract, not drift.
+Script paths above resolve against the IMPECCABLE_SCRIPTS_PATH field in your input contract, which the build thread fills with the absolute path to this skill's scripts directory before spawning you. Use it as the literal prefix of every script command. If the field is missing, refuse every script command and ask the parent to re-spawn you with the field set; never substitute a guessed path. The skill reference docs resolve the same scripts against the skill base directory Setup defines. The two forms are the loader contract, not drift.

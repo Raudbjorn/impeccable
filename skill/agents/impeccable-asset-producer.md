@@ -26,9 +26,7 @@ When the parent hands you a decision card packet instead of an approved mock, th
 
 ## Input Contract
 
-Expect the measured spec (`.impeccable/build/spec.json`, written by `comp-spec.mjs` from the approved comp), the approved comp path, and the skill scripts path. Optionally: a subset of region ids to produce, extra prompt notes per region, and format or transparency needs. Everything else you need is in the spec: each raster region's id, kind (plate, image, texture), pixel box, sampled palette, aspect, note, and the plate path it must land on.
-
-If there is no spec, stop and return one line asking the parent to run `comp-spec.mjs` first. You do not inventory the comp yourself; the spec is the inventory, and a second inventory disagrees with the first.
+Expect the measured spec (`.impeccable/build/spec.json`, written by `comp-spec.mjs` from the approved comp), the approved comp path, and the **IMPECCABLE_SCRIPTS_PATH** field: the absolute path to the skill's `scripts/` directory, which the build thread (your parent) resolved from its own `{{scripts_path}}` and hands you in the spawn prompt. Use it as the literal prefix of every script command below. Optionally: a subset of region ids to produce, extra prompt notes per region, and format or transparency needs. Everything else you need is in the spec: each raster region's id, kind (plate, image, texture), pixel box, sampled palette, aspect, note, and the plate path it must land on. If `IMPECCABLE_SCRIPTS_PATH` is missing, refuse every script command and ask the parent to re-spawn you with it set; never guess a path.
 
 ## The job
 

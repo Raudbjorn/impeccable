@@ -1,9 +1,9 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { fileURLToPath } from 'node:url';
 
 import { encodePng } from '../skill/scripts/lib/png.mjs';
@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC_SCRIPT = path.join(ROOT, 'skill', 'scripts', 'comp-spec.mjs');
 const PHASE_SCRIPT = path.join(ROOT, 'skill', 'scripts', 'build-phase.mjs');
 const FONT_SCRIPT = path.join(ROOT, 'skill', 'scripts', 'font-match.mjs');
-
+const GENERATE_SCRIPT = path.join(ROOT, 'skill', 'scripts', 'generate-image.mjs');
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 0xffffffff); }
 
 function makeComp(w = 640, h = 400) {
@@ -279,6 +279,100 @@ describe('build-phase state machine (CLI)', () => {
     res = run(PHASE_SCRIPT, ['advance'], dir);
     assert.equal(res.status, 0, res.stdout);
     assert.match(res.stdout, /ADVANCED plates -> hero/);
+  });
+
+  it('--score-only rejects an undersized non-texture plate the build gate would reject', () => {
+    // A harness-native image tool produced a plate at the comp region's
+    // pixel size, well below the 1.5x floor. gatePlates() rejects it
+    // because the ship-side scaling would lose sharpness; --score-only
+    // must agree, because the native branch is the only path score-only
+    // exists to support.
+    const scoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-phase-score-only-'));
+    const comp = makeComp();
+    fs.writeFileSync(path.join(scoreDir, 'comp.png'), encodePng(comp));
+    fs.writeFileSync(path.join(scoreDir, 'regions.json'), JSON.stringify({ regions: [
+      { id: 'masthead', kind: 'chrome', grid: 'A0:J0', note: 'navy masthead bar' },
+      { id: 'headline', kind: 'text', grid: 'A1:D2', note: 'two-line block headline' },
+      { id: 'art', kind: 'plate', grid: 'F1:J4', note: 'noise plate' },
+      { id: 'list', kind: 'control', grid: 'A5:J9', container: true, note: 'ruled list rows' },
+    ] }));
+    run(PHASE_SCRIPT, ['start', '--comp', 'comp.png', '--artifact', 'index.html'], scoreDir);
+    run(SPEC_SCRIPT, ['--comp', 'comp.png', '--regions', 'regions.json'], scoreDir);
+    run(FONT_SCRIPT, ['--measure', 'headline'], scoreDir);
+    run(FONT_SCRIPT, ['--rank', 'headline', '--text', 'KEEP'], scoreDir);
+    run(PHASE_SCRIPT, ['advance'], scoreDir); // spec -> plates
+    // Write a comp-size plate (320x200 region; 1.5x = 480x300) - too small.
+    const tiny = createImage(320, 200, [120, 110, 100, 255]);
+    fs.mkdirSync(path.join(scoreDir, 'assets', 'plates'), { recursive: true });
+    fs.writeFileSync(path.join(scoreDir, 'assets', 'plates', 'art.png'), encodePng(tiny));
+    // gatePlates agrees the plate is undersized.
+    let res = run(PHASE_SCRIPT, ['advance'], scoreDir);
+    assert.equal(res.status, 2, res.stdout);
+    assert.match(res.stdout, /needs at least 480px/);
+    // --score-only must agree: exit nonzero with the same reason so the
+    // native branch and the build gate make the same decision.
+    res = run(GENERATE_SCRIPT, ['--plate', 'art', '--score-only'], scoreDir);
+    assert.notEqual(res.status, 0, `score-only accepted an undersized plate: ${res.stdout}`);
+    assert.match(res.stdout, /needs at least 480px/);
+    fs.rmSync(scoreDir, { recursive: true, force: true });
+  });
+
+  it('--score-only rejects a raw comp-crop resample the build gate would reject', () => {
+    // The build gate refuses a plate whose structure matches the comp
+    // crop exactly (it's a resample of the comp's pixels, not artwork).
+    // --score-only must agree so the native branch cannot accept what
+    // advance would later refuse.
+    const scoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-phase-score-only-'));
+    const comp = makeComp();
+    fs.writeFileSync(path.join(scoreDir, 'comp.png'), encodePng(comp));
+    fs.writeFileSync(path.join(scoreDir, 'regions.json'), JSON.stringify({ regions: [
+      { id: 'masthead', kind: 'chrome', grid: 'A0:J0', note: 'navy masthead bar' },
+      { id: 'headline', kind: 'text', grid: 'A1:D2', note: 'two-line block headline' },
+      { id: 'art', kind: 'plate', grid: 'F1:J4', note: 'noise plate' },
+      { id: 'list', kind: 'control', grid: 'A5:J9', container: true, note: 'ruled list rows' },
+    ] }));
+    run(PHASE_SCRIPT, ['start', '--comp', 'comp.png', '--artifact', 'index.html'], scoreDir);
+    run(SPEC_SCRIPT, ['--comp', 'comp.png', '--regions', 'regions.json'], scoreDir);
+    run(FONT_SCRIPT, ['--measure', 'headline'], scoreDir);
+    run(FONT_SCRIPT, ['--rank', 'headline', '--text', 'KEEP'], scoreDir);
+    run(PHASE_SCRIPT, ['advance'], scoreDir);
+    // The 2x comp crop (640x400) passes the size floor but is the comp
+    // itself, which gatePlates refuses as "the comp crop of region art".
+    run(SPEC_SCRIPT, ['--crop', 'art', '--scale', '2', '--out', 'assets/plates/art.png'], scoreDir);
+    let res = run(PHASE_SCRIPT, ['advance'], scoreDir);
+    assert.equal(res.status, 2, res.stdout);
+    assert.match(res.stdout, /is the comp crop of region art/);
+    res = run(GENERATE_SCRIPT, ['--plate', 'art', '--score-only'], scoreDir);
+    assert.notEqual(res.status, 0, `score-only accepted a comp-crop resample: ${res.stdout}`);
+    assert.match(res.stdout, /comp crop of region art/);
+    fs.rmSync(scoreDir, { recursive: true, force: true });
+  });
+
+  it('--score-only accepts a faithful plate the build gate would accept', () => {
+    // A 2x plate of fresh noise (not a comp resample) advances both gates;
+    // --score-only must exit 0 to match.
+    const scoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-phase-score-only-'));
+    const comp = makeComp();
+    fs.writeFileSync(path.join(scoreDir, 'comp.png'), encodePng(comp));
+    fs.writeFileSync(path.join(scoreDir, 'regions.json'), JSON.stringify({ regions: [
+      { id: 'masthead', kind: 'chrome', grid: 'A0:J0', note: 'navy masthead bar' },
+      { id: 'headline', kind: 'text', grid: 'A1:D2', note: 'two-line block headline' },
+      { id: 'art', kind: 'plate', grid: 'F1:J4', note: 'noise plate' },
+      { id: 'list', kind: 'control', grid: 'A5:J9', container: true, note: 'ruled list rows' },
+    ] }));
+    run(PHASE_SCRIPT, ['start', '--comp', 'comp.png', '--artifact', 'index.html'], scoreDir);
+    run(SPEC_SCRIPT, ['--comp', 'comp.png', '--regions', 'regions.json'], scoreDir);
+    run(FONT_SCRIPT, ['--measure', 'headline'], scoreDir);
+    run(FONT_SCRIPT, ['--rank', 'headline', '--text', 'KEEP'], scoreDir);
+    run(PHASE_SCRIPT, ['advance'], scoreDir);
+    const fresh = createImage(640, 400, [0, 0, 0, 255]);
+    const rnd = lcg(101);
+    for (let y = 0; y < 400; y++) for (let x = 0; x < 640; x++) { const v = 100 + Math.floor(rnd() * 140); const q = (y * 640 + x) * 4; fresh.data[q] = v; fresh.data[q + 1] = v; fresh.data[q + 2] = v; }
+    fs.mkdirSync(path.join(scoreDir, 'assets', 'plates'), { recursive: true });
+    fs.writeFileSync(path.join(scoreDir, 'assets', 'plates', 'art.png'), encodePng(fresh));
+    const res = run(GENERATE_SCRIPT, ['--plate', 'art', '--score-only'], scoreDir);
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    fs.rmSync(scoreDir, { recursive: true, force: true });
   });
 
   it('above the bar, numeric readings advise instead of block', () => {

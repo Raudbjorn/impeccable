@@ -48,42 +48,53 @@ const SETUP_PLUGIN_TEXT =
 
 // Agent files are subagent system prompts: a spawned agent never loads
 // SKILL.md, so Setup's <skill-base-dir> token is undefined in the one
-// context that must act on it (review finding). Claude Code substitutes
-// ${CLAUDE_PLUGIN_ROOT} inline anywhere in plugin skill and agent content
-// per the substitution table in code.claude.com/docs/en/plugins-reference.
-// (anthropics/claude-code#65768 observed subagents receiving the literal;
-// it was auto-closed stale and the docs table postdates it. Frontmatter
-// still has no variable, which is why the node pre-approval is dropped
-// rather than rewritten.) Grok Build reads this same subtree with its own
-// substitution behavior, so the embed instruction carries a sidecar
-// fallback for any harness that hands the agent the unexpanded literal.
-//
-// So the plugin subtree carries two path forms on purpose: files under
-// plugin/skills/ get PLUGIN_SCRIPTS_PATH below, files under plugin/agents/
-// get PLUGIN_AGENT_SCRIPTS_PATH here. That is the loader contract, not
-// drift; do not "align" them. AGENT_PATH_NOTE says the same thing inside
-// the generated agent file, for a reader who only ever sees that file.
-export const PLUGIN_AGENT_SCRIPTS_PATH = '${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts';
+// context that must act on it (review finding). Claude Code's per-prompt
+// ${CLAUDE_PLUGIN_ROOT} substitution is documented but anthropics/claude-code#65768
+// observed spawned subagents receiving the literal, so it cannot be the
+// load-bearing mechanism here. The parent (the build thread, which loaded
+// SKILL.md and resolved {{scripts_path}} to an absolute path on its own
+// cwd) passes that absolute path to the spawned agent directly in the
+// spawn prompt; the agent's input contract reads it as the IMPECCABLE_SCRIPTS_PATH
+// value, and every script command in the agent file resolves through it.
+// A shell- or env-var handoff is not used: spawned agents do not share
+// shell state with the parent and do not always inherit the parent's
+// environment. Grok Build's spawn prompt carries the same value at the
+// same name; scripts/lib/plugin-paths.js carries one path form for both
+// harnesses on purpose. AGENT_PATH_NOTE says the same thing inside the
+// generated agent file, for a reader who only ever sees that file.
+export const PLUGIN_AGENT_SCRIPTS_PATH = '<impeccable-scripts-path>';
 
-// Appended as its own sentence after the agent's embed instruction so
-// behavior is defined even where the variable reaches the agent
-// unexpanded: the prompt survives as a sidecar and the manifest tells the
-// parent, whose own thread can resolve the script and embed it properly.
+// The parent-supplied absolute path arrives in the agent's input contract
+// as the IMPECCABLE_SCRIPTS_PATH field (the asset producer's existing
+// "skill scripts path" wording). The agent file's path note names this
+// contract and instructs the agent to refuse any script call when the
+// field is missing rather than guessing a path.
+export const AGENT_SCRIPTS_PATH_FIELD = 'IMPECCABLE_SCRIPTS_PATH';
+
+// Appended once at the end of an agent file. It explains, in the one file
+// a plugin reader sees, that script paths resolve against the
+// parent-supplied field and what the agent must do when the field is
+// missing. It must not name the <skill-base-dir> token literally:
+// verifyPluginAgentRewrite() rejects that string in agent files, which is
+// exactly the check that keeps this rewrite honest.
+export const AGENT_PATH_NOTE =
+  '\n\nScript paths above resolve against the ' + AGENT_SCRIPTS_PATH_FIELD +
+  ' field in your input contract, which the build thread fills with the absolute path to this ' +
+  "skill's scripts directory before spawning you. Use it as the literal prefix of every script " +
+  'command. If the field is missing, refuse every script command and ask the parent to re-spawn ' +
+  'you with the field set; never substitute a guessed path. The skill reference docs resolve the ' +
+  'same scripts against the skill base directory Setup defines. The two forms are the loader ' +
+  'contract, not drift.\n';
+
+// Appended as its own sentence after the embed instruction. The
+// parent-supplied path keeps the embed command reachable for the agent,
+// but the manifest can still pick up a `<asset>.prompt.txt` sidecar when
+// the script is unreachable. Same contract as the previous
+// CLAUDE_PLUGIN_ROOT-era fallback; the rewrite still anchors on the
+// embed sentence's closing backtick and the period that follows it.
 export const AGENT_EMBED_FALLBACK =
   ' When that script path is unreachable in your environment, write the same prompt to ' +
   '`<asset>.prompt.txt` beside the asset and note it in your manifest so the parent can embed it.';
-
-// Appended once at the end of an agent file, away from AGENT_EMBED_FALLBACK's
-// anchor so the two replacements cannot interleave. It explains, in the one
-// file a plugin reader sees, why these script paths differ from the ones in
-// the skill's reference docs. It must not name the skill-base-dir token
-// literally: verifyPluginAgentRewrite() rejects that string in agent files,
-// which is exactly the check that keeps this rewrite honest.
-export const AGENT_PATH_NOTE =
-  '\n\nScript paths above resolve against `$CLAUDE_PLUGIN_ROOT` because this file is loaded ' +
-  'as a plugin agent, and a spawned agent never loads SKILL.md. The skill reference docs ' +
-  'resolve the same scripts against the skill base directory Setup defines. The two forms are ' +
-  'the loader contract, not drift.\n';
 
 /**
  * Rewrite one markdown file's content for the plugin subtree. Pure, so the
@@ -105,39 +116,55 @@ export function rewritePluginMarkdown(content) {
     .replace(/node <skill-base-dir>\/scripts\/([^\s`"]+)/g, 'node "<skill-base-dir>/scripts/$1"');
 }
 
-/**
- * Rewrite one agent file's content for the plugin subtree. Same quoting
- * discipline as the skill rewrite, but the path is the plugin-root
- * variable rather than the skill-base-dir token SKILL.md defines,
- * because no SKILL.md travels with a spawned agent.
- */
 export function rewritePluginAgentMarkdown(content) {
   const rewritten = content
     .replaceAll(CLAUDE_PROJECT_SCRIPTS_PATH, PLUGIN_AGENT_SCRIPTS_PATH)
+    // A tree that was rewritten under the previous contract still ships
+    // the ${CLAUDE_PLUGIN_ROOT} literal until a rebuild re-runs this
+    // rewrite. Collapse that literal back to the placeholder form so the
+    // verifier stops complaining and a stale tree converges in one pass.
+    .replaceAll('${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts', PLUGIN_AGENT_SCRIPTS_PATH)
+    .replaceAll('${CLAUDE_PLUGIN_ROOT}', PLUGIN_AGENT_SCRIPTS_PATH)
+    // Quote every script argument including the placeholder form, so the
+    // same anchor works whether the source sentence was already rewritten
+    // to {{scripts_path}} or still carries the project-relative path. An
+    // unquoted path with spaces splits before node sees it.
     .replace(
-      /node \$\{CLAUDE_PLUGIN_ROOT\}\/skills\/impeccable\/scripts\/([^\s`"]+)/g,
-      'node "${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/$1"',
+      /node <impeccable-scripts-path>\/([^\s`"]+)/g,
+      'node "<impeccable-scripts-path>/$1"',
     )
-    // Anchors on the command this rewrite just produced plus the rest of
-    // its sentence, so the fallback lands as the following sentence rather
-    // than splicing into the middle of one.
+    // The embed-prompt instruction keeps its own sidecar fallback: the
+    // parent's manifest can pick up a `<asset>.prompt.txt` sidecar when
+    // the script is unreachable, even with the parent-supplied path. The
+    // anchor stays "closing backtick, then text up to the first period".
     .replace(
-      /(`node "\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/impeccable\/scripts\/embed-prompt\.mjs"[^`]*`[^.]*\.)/g,
+      /(`node "<impeccable-scripts-path>\/embed-prompt\.mjs"[^`]*`[^.]*\.)/g,
       `$1${AGENT_EMBED_FALLBACK}`,
     );
   // Idempotent: the tree rewrite copies from source each build, but a rerun
   // over already-rewritten output must not stack a second copy of the note.
-  return rewritten.includes(AGENT_PATH_NOTE.trim())
-    ? rewritten
-    : rewritten.replace(/\s*$/, AGENT_PATH_NOTE);
+  // Detect either the current note or the previous ${CLAUDE_PLUGIN_ROOT}-era
+  // note so a rerun over a tree that's been through the previous contract
+  // still converges to one note.
+  const trimmed = AGENT_PATH_NOTE.trim();
+  const legacyMarker = 'Script paths above resolve against `$CLAUDE_PLUGIN_ROOT`';
+  if (rewritten.includes(trimmed) || rewritten.includes(legacyMarker)) {
+    // Strip any legacy note so only the current note remains at end of file.
+    const withoutLegacy = rewritten.includes(legacyMarker)
+      ? rewritten.replace(new RegExp('\\n*\\nScript paths above resolve against `\\$CLAUDE_PLUGIN_ROOT`[\\s\\S]*$'), '')
+      : rewritten;
+    return withoutLegacy.replace(/\s*$/, AGENT_PATH_NOTE);
+  }
+  return rewritten.replace(/\s*$/, AGENT_PATH_NOTE);
 }
 
 /**
  * Fail the build when an agent file's rewrite no longer holds: a
- * project-relative scripts path or the skill-base-dir token survived, or
- * an embed instruction lost its unexpanded-variable fallback because the
- * source sentence the anchor keys on was reworded. Loud beats a silent
- * no-op, same contract as verifyPluginSkillRewrite.
+ * project-relative scripts path, the skill-base-dir token, or the
+ * previous review's ${CLAUDE_PLUGIN_ROOT} literal survived the rewrite,
+ * or an embed instruction lost its sidecar fallback because the source
+ * sentence the anchor keys on was reworded. Loud beats a silent no-op,
+ * same contract as verifyPluginSkillRewrite.
  */
 export function verifyPluginAgentRewrite(agentPath) {
   const content = fs.readFileSync(agentPath, 'utf-8');
@@ -145,19 +172,26 @@ export function verifyPluginAgentRewrite(agentPath) {
     throw new Error(
       `Plugin rewrite drift: ${agentPath} references a scripts path a spawned agent cannot ` +
       'resolve (the project-relative form or the <skill-base-dir> token). Agent files must ' +
-      'carry the ${CLAUDE_PLUGIN_ROOT} form; see rewritePluginAgentMarkdown (issue #523).',
+      'carry the <impeccable-scripts-path> placeholder; see rewritePluginAgentMarkdown (issue #523).',
     );
   }
-  // The fallback anchor keys on "closing backtick, then text up to the first
-  // period". A sentence that puts a second `node ...` command after the embed
-  // command has its first period inside that command's `.mjs`, so the fallback
-  // splices into the middle of it and truncates the script name. The fallback
-  // is still present, so the check below cannot see it; this one can.
-  for (const match of content.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/impeccable\/scripts\/(\S*)/g)) {
+  if (content.includes('${CLAUDE_PLUGIN_ROOT}')) {
+    throw new Error(
+      `Plugin rewrite drift: ${agentPath} still carries a literal ${'$'}{CLAUDE_PLUGIN_ROOT} ` +
+      'reference. The plugin-root variable does not expand reliably in spawned agent prompts ' +
+      '(anthropics/claude-code#65768); the placeholder form in scripts/lib/plugin-paths.js ' +
+      'is the only supported path contract for agent files (issue #523).',
+    );
+  }
+  // The placeholder's script path is checked shape-wise so the rewrites
+  // never silently truncate a script name. The match covers the path
+  // through the closing quote of the same command; an early sentence break
+  // or a missing closing quote lands here.
+  for (const match of content.matchAll(/<impeccable-scripts-path>\/(\S*)/g)) {
     if (!/^[A-Za-z0-9._-]+\.mjs"/.test(match[1])) {
       throw new Error(
         `Plugin rewrite drift: ${agentPath} has a truncated script path ` +
-        `(\${CLAUDE_PLUGIN_ROOT}/skills/impeccable/scripts/${match[1]}). A replacement in ` +
+        `(<impeccable-scripts-path>/${match[1]}). A replacement in ` +
         'scripts/lib/plugin-paths.js spliced into the middle of a command; check the source ' +
         'sentence shape against the anchors there (issue #523).',
       );

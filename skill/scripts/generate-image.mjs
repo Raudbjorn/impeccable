@@ -317,34 +317,51 @@ async function keyChroma(file, keyHex) {
 }
 
 async function scorePlate(ctx, outFile) {
+  // --score-only exists for the harness-native image tool, which produces
+  // the plate outside the API path. The plate the gate would build on
+  // must agree with the plate the build gate (gatePlates in build-phase.mjs)
+  // would advance: same region, same size floor, same comp-crop identity
+  // check. assessPlate is the shared decision; reusing it here keeps the
+  // native branch and the build path from drifting. --min stays the only
+  // caller-specific gate (per-plate floor the user opted into at runtime).
+  let failed = false;
   try {
-    const { compare } = await import('./comp-diff.mjs');
-    const { decodePng } = await import('./lib/png.mjs');
-    let plate = decodePng(fs.readFileSync(outFile));
-    // a keyed plate ships over the page ground: composite it over the region's
-    // sampled ground before scoring, the way it will show
-    if (ctx.chroma) {
-      const { createImage, blit } = await import('./lib/raster.mjs');
-      const g = (ctx.region.palette && ctx.region.palette[0] && ctx.region.palette[0].hex) || '#ffffff';
-      const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(g);
-      const ground = m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 255] : [255, 255, 255, 255];
-      const over = createImage(plate.width, plate.height, ground);
-      blit(over, plate, 0, 0);
-      plate = over;
+    const { assessPlate } = await import('./build-phase.mjs');
+    const assessment = assessPlate(outFile, ctx.region, { comp: ctx.comp, spec: ctx.spec });
+    if (assessment.img && ctx.comp) {
+      // Print the score line in the same shape callers already read:
+      // PLATE-SCORE <id> <overall>% (structure X%, color Y%, detail Z%).
+      const s = assessment.score;
+      if (s) {
+        const line = `PLATE-SCORE ${ctx.region.id} ${(s.overall * 100).toFixed(0)}% against the comp region (structure ${(s.structure * 100).toFixed(0)}%, color ${(s.color * 100).toFixed(0)}%, detail ${(s.detail * 100).toFixed(0)}%)`;
+        console.log(line);
+      }
     }
-    // a plate ships under object-fit: cover, so score it the way it will show
-    const res = compare({ comp: ctx.ref, build: plate, align: 'cover', kind: ctx.region.kind });
-    const s = res.whole;
+    // Emit every gate-level reason (size floor, comp-crop identity, plate
+    // verdict) as a PLATE-WARN so callers can read them. Strip the per-file
+    // prefix gatePlates adds because the file path is right there in the
+    // line above.
+    const filePrefix = `plate ${outFile}: `;
+    const fileReasons = assessment.reasons.map((r) => r.startsWith(filePrefix) ? r.slice(filePrefix.length) : r);
+    if (fileReasons.length) {
+      console.log(`PLATE-WARN ${ctx.region.id}: ${fileReasons.join('; ')}. Open ${outFile} beside ${ctx.refPath} and regenerate before building on it; the plates gate refuses it as it stands.`);
+    }
     const min = arg('min') ? parseFloat(arg('min')) : null;
-    const line = `PLATE-SCORE ${ctx.region.id} ${(s.overall * 100).toFixed(0)}% against the comp region (structure ${(s.structure * 100).toFixed(0)}%, color ${(s.color * 100).toFixed(0)}%, detail ${(s.detail * 100).toFixed(0)}%)`;
-    console.log(line);
-    const { plateVerdict } = await import('./build-phase.mjs');
-    const v = plateVerdict(ctx.region, s);
-    if (!v.ok) console.log(`PLATE-WARN the plate does not read as region ${ctx.region.id}: ${v.reasons.join('; ')}. Open ${outFile} beside ${ctx.refPath} and regenerate before building on it; the plates gate refuses it as it stands.`);
-    if (min != null && s.overall < min) { console.log(`PLATE-REJECTED below --min ${(min * 100).toFixed(0)}%`); process.exit(3); }
+    if (min != null && assessment.score && assessment.score.overall < min) {
+      console.log(`PLATE-REJECTED below --min ${(min * 100).toFixed(0)}%`);
+      process.exit(3);
+    }
+    // The gate gate: --score-only exits nonzero for every reason the build
+    // gate would refuse, so the parent cannot accept here what advance
+    // would later reject.
+    if (!assessment.ok) failed = true;
   } catch (e) {
     console.log(`PLATE-SCORE unavailable: ${e.message}`);
+    // Stay consistent with the old behavior: a missing piece means no
+    // verdict, not a refusal. The build gate prints its own reason and
+    // advance refuses there.
   }
+  if (failed) process.exit(2);
 }
 
 // A comp written into .impeccable/mocks/ while a direction is dealt but the

@@ -61,6 +61,7 @@ function issue(overrides = {}) {
     authorAssociation: 'NONE',
     labels: [],
     comments: [],
+    isPullRequest: false,
     ...overrides,
   };
 }
@@ -243,6 +244,19 @@ describe('issue body gate', () => {
     assert.equal(plan.verdict, 'pass');
     assert.equal(plan.aiAssisted, false);
     assert.deepEqual(plan.labelsToRemove, [AI_LABEL]);
+  });
+
+  it('exempts pull requests from issue-template enforcement', () => {
+    const plan = evaluateIssue(issue({
+      isPullRequest: true,
+      body: 'Pull request body without issue-template sections.',
+    }), { templates });
+
+    assert.equal(plan.exempt, true);
+    assert.equal(plan.verdict, 'pass');
+    assert.deepEqual(plan.labelsToAdd, []);
+    assert.equal(plan.shouldComment, false);
+    assert.equal(plan.shouldClose, false);
   });
 
   it('exempts maintainers and repo members', () => {
