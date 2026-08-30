@@ -27,6 +27,15 @@
  * does not read as the region is reported (and, with --min, refused) here,
  * before it lands on the page. In IMPECCABLE_IMAGE_GEN_FAKE mode the plate is
  * the crop itself at 2x, so offline pipelines can walk the plate gate.
+ *
+ *   node generate-image.mjs --plate <region-id> --score-only <plate-file> [--chroma]
+ *
+ * --score-only runs the same PLATE-SCORE / PLATE-WARN comparison against a
+ * plate a harness-native image tool already produced, without generating
+ * anything: the asset producer's crop -> prompt -> native tool -> embed path
+ * has no scored step of its own otherwise. --chroma composites the file over
+ * the region's ground before scoring, matching --no-chroma's default when
+ * the native tool did not key a background.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -246,6 +255,18 @@ if (plateId) {
   const chromaLine = wantsChroma ? ` Render the artwork on a perfectly flat, uniform bright green background (${chromaColor}) that fills every pixel not covered by the artwork; no paper texture, no vignette, no shadow on the green; the green will be removed and the artwork composited onto the page's own surface.` : '';
   const prompt = [platePrompt(spec, region), extra, chromaLine].filter(Boolean).join(' ');
   plateCtx = { spec, specPath, region, ref, refPath, out, size, prompt, comp, encodePng, resize, chroma: wantsChroma ? chromaColor : null };
+  // Score-only: a harness-native image tool already produced the plate (the
+  // asset producer's other path, crop -> prompt -> native tool -> embed);
+  // nothing here generates, it only runs the same PLATE-SCORE comparison
+  // this script prints for its own --plate output, against a file this
+  // script never wrote. --no-chroma is the default since the native path
+  // doesn't key a background unless the agent chose to.
+  const scoreOnly = arg('score-only');
+  if (scoreOnly) {
+    if (!fs.existsSync(scoreOnly)) { console.error(`generate-image: --score-only file not found: ${scoreOnly}`); process.exit(1); }
+    await scorePlate({ ...plateCtx, chroma: process.argv.includes('--chroma') ? chromaColor : null }, scoreOnly);
+    process.exit(0);
+  }
   if (process.env.IMPECCABLE_IMAGE_GEN_FAKE) {
     const up = resize(ref, ref.width * 2, ref.height * 2);
     fs.writeFileSync(out, encodePng(up, { text: { 'impeccable:prompt': prompt, 'impeccable:fake': '1' } }));
