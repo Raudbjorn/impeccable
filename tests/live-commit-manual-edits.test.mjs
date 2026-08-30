@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { writeBuffer, readBuffer } from '../skill/scripts/live/manual-edits-buffer.mjs';
 import { buildManualEditEvidence } from '../skill/scripts/live-manual-edit-evidence.mjs';
 import { commitManualEdits } from '../skill/scripts/live-commit-manual-edits.mjs';
+import { retriggerManualApplyFiles } from '../skill/scripts/live/manual-apply.mjs';
 import {
   buildCopyEditBatchPrompt,
   runCopyEditPostApplyChecks,
@@ -59,6 +60,20 @@ describe('live-commit-manual-edits.mjs batched AI apply', () => {
       /currentWarnings = \[\.\.\.currentWarnings, \.\.\.\(repairResult\.warnings \|\| \[\]\)\]/,
       'repair agent warnings should be merged into the final manual Apply result instead of being dropped',
     );
+  });
+
+  it('re-triggers file watchers on the final verified source state', () => {
+    const file = path.join(tmpDir, 'src', 'page.html');
+    fs.writeFileSync(file, '<h1>Applied</h1>\n');
+    const oldTime = new Date('2020-01-01T00:00:00.000Z');
+    fs.utimesSync(file, oldTime, oldTime);
+    const before = fs.statSync(file).mtimeMs;
+
+    const result = retriggerManualApplyFiles(['src/page.html', '../outside.html'], tmpDir);
+
+    assert.deepEqual(result, { touched: ['src/page.html'], failures: [] });
+    assert.ok(fs.statSync(file).mtimeMs > before);
+    assert.equal(fs.readFileSync(file, 'utf8'), '<h1>Applied</h1>\n');
   });
 
   it('batches staged edits and clears successful entries only after AI success', () => {

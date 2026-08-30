@@ -158,6 +158,8 @@ export function createManualApplyController({
     }
 
     const failed = [...failedByEntry.values()];
+    const retrigger = retriggerManualApplyFiles([...files], projectCwd());
+    notes.push(...retrigger.failures.map(({ file, reason }) => `HMR retrigger failed for ${file}: ${reason}`));
     return {
       status: failed.length === 0 ? 'done' : appliedEntryIds.length > 0 ? 'partial' : 'error',
       appliedEntryIds,
@@ -832,6 +834,27 @@ export function collectManualApplyFiles(batch, extraFiles = [], cwd = process.cw
   return [...new Set(files)]
     .map((file) => normalizeProjectFile(file, cwd))
     .filter(Boolean);
+}
+
+// Chat Apply can write the same source file several times in quick succession.
+// A final mtime bump makes file watchers observe the verified end state instead
+// of leaving the browser on an intermediate hot-update.
+export function retriggerManualApplyFiles(files, cwd = process.cwd()) {
+  const touched = [];
+  const failures = [];
+  for (const relativeFile of collectManualApplyFiles({ entries: [] }, files, cwd)) {
+    const absolute = path.resolve(cwd, relativeFile);
+    try {
+      const stat = fs.statSync(absolute);
+      if (!stat.isFile()) continue;
+      const mtime = new Date(Math.max(Date.now(), stat.mtimeMs + 1));
+      fs.utimesSync(absolute, stat.atime, mtime);
+      touched.push(relativeFile);
+    } catch (err) {
+      failures.push({ file: relativeFile, reason: err.message });
+    }
+  }
+  return { touched, failures };
 }
 
 function normalizeProjectFile(file, cwd = process.cwd()) {
