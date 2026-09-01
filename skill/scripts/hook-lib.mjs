@@ -29,7 +29,7 @@
  *   writeAuditLog(env, entry)
  *   loadDetector() -> Promise<{ detectText, detectHtml }>
  *   matchesAnyGlob(filePath, globs)
- *   normalizeScanTargets(primaryTargets, projectCwd)
+ *   isNonFilesystemTarget(filePath) / resolveTargetFiles(event, projectCwd) / parseApplyPatchPaths(command, projectCwd)
  *   runHook(deps) -> { exitCode, stdout, audit, reason? }
  *   runStopHook(deps) -> { exitCode, stdout, audit, emission? }
  *
@@ -1240,12 +1240,27 @@ function relativize(filePath, cwd) {
 // https://developers.openai.com/codex/hooks#posttooluse
 const APPLY_PATCH_FILE_RE = /^\*\*\* (?:Update|Add) File: (.+)$/gm;
 
+// Pi/Cursor dynamic-device URLs (xd://), memory/artifact stores, and other
+// explicit scheme:// targets are valid write destinations but not filesystem
+// paths. Filtering them here keeps normalizeScanTargets from mangling them
+// into project-relative paths and polluting the audit trail with bogus
+// `audit.file` values. Windows drive paths (C:\...) are exempt.
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+const WINDOWS_DRIVE_RE = /^[a-zA-Z]:[/\\]/;
+
+export function isNonFilesystemTarget(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) return true;
+  const p = filePath.trim();
+  if (WINDOWS_DRIVE_RE.test(p)) return false;
+  return URL_SCHEME_RE.test(p);
+}
+
 export function parseApplyPatchPaths(command, projectCwd) {
   if (!command || typeof command !== 'string') return [];
   const out = [];
   for (const m of command.matchAll(APPLY_PATCH_FILE_RE)) {
     let p = (m[1] || '').trim();
-    if (!p) continue;
+    if (isNonFilesystemTarget(p)) continue;
     if (!path.isAbsolute(p)) p = path.resolve(projectCwd, p);
     out.push(p);
   }
@@ -1256,7 +1271,7 @@ export function resolveTargetFiles(event, projectCwd) {
   const ti = event?.tool_input;
   const out = [];
   const add = (filePath) => {
-    if (typeof filePath !== 'string' || !filePath) return;
+    if (isNonFilesystemTarget(filePath)) return;
     if (!out.includes(filePath)) out.push(filePath);
   };
 

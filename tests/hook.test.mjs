@@ -45,6 +45,7 @@ import {
   writeAuditLog,
   suppressionNotice,
   parseApplyPatchPaths,
+  isNonFilesystemTarget,
   resolveTargetFiles,
   resolveHarness,
   normalizeHookEvent,
@@ -3129,6 +3130,33 @@ describe('resolveTargetFiles()', () => {
   it('accepts a top-level file_path', () => {
     assert.deepEqual(resolveTargetFiles({ file_path: '/a/c.css' }, '/proj'), ['/a/c.css']);
   });
+
+  it('drops explicit scheme:// write targets but keeps POSIX colon paths', () => {
+    for (const target of [
+      'xd://mcp__context_mode_ctx_execute',
+      'memory://abc123',
+      'artifact://session/report',
+    ]) {
+      assert.equal(isNonFilesystemTarget(target), true, target);
+      assert.deepEqual(resolveTargetFiles({ tool_input: { file_path: target } }, '/proj'), [], target);
+    }
+    for (const target of [
+      'assets/bundle.zip:src/App.tsx',
+      'data/store.sqlite:users',
+      'data/store.sqlite:users:42',
+      'C:\\Users\\dev\\App.tsx',
+      'C:/Users/dev/App.tsx',
+    ]) {
+      assert.equal(isNonFilesystemTarget(target), false, target);
+    }
+    assert.equal(isNonFilesystemTarget('/proj/src/App.tsx'), false);
+    assert.equal(isNonFilesystemTarget('src/App.tsx'), false);
+    assert.equal(isNonFilesystemTarget('data/store.sqlite'), false);
+    assert.deepEqual(
+      resolveTargetFiles({ tool_input: { file_path: 'assets/bundle.zip:inner' } }, '/proj'),
+      ['assets/bundle.zip:inner'],
+    );
+  });
 });
 
 describe('resolveHarness() / normalizeHookEvent()', () => {
@@ -3480,6 +3508,22 @@ describe('runHook() — events without file_path', () => {
     assert.equal(r.exitCode, 0);
     assert.equal(r.stdout, '');
     assert.equal(r.audit.skipped, 'no-file-path');
+  });
+
+  it('returns silent skip for Pi xd:// write targets', async () => {
+    const event = JSON.stringify({
+      session_id: 'sid-xd',
+      cwd,
+      hook_event_name: 'PostToolUse',
+      tool_name: 'write',
+      tool_input: { file_path: 'xd://mcp__context_mode_ctx_execute' },
+    });
+    const det = fakeDetector([finding('side-tab', 1)]);
+    const r = await runHook({ stdinJson: event, env: {}, cwd, detector: det });
+    assert.equal(r.exitCode, 0);
+    assert.equal(r.stdout, '');
+    assert.equal(r.audit.skipped, 'no-file-path');
+    assert.equal(r.audit.file, undefined);
   });
 });
 
