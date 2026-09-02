@@ -6,6 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -180,10 +181,11 @@ describe('hook manifest builders', () => {
     assert.match(source, /hook_event_name: "PostToolUse"/);
     assert.match(source, /hook_event_name: "Stop"/);
     assert.match(source, /stop_hook_active: event\.stop_hook_active === true/);
-    // Uses raw spawnSync (pi.exec() has no stdin option, and hook.mjs
-    // requires stdin), and parses Claude's default payload() JSON envelope
-    // back out on its own side.
-    assert.match(source, /spawnSync\(process\.execPath, \[HOOK_SCRIPT\]/);
+    // Uses an explicit Node runtime because this module executes inside OMP's
+    // standalone binary, where process.execPath points back to OMP and would
+    // recursively launch another agent with the hook payload as its prompt.
+    assert.match(source, /spawnSync\("node", \[HOOK_SCRIPT\]/);
+    assert.doesNotMatch(source, /spawnSync\(process\.execPath/);
     assert.match(source, /hookSpecificOutput\?\.additionalContext/);
     // ToolResultEventResult.content is a replacement content-block array
     // (packages/coding-agent/src/extensibility/shared-events.ts): the runner
@@ -195,6 +197,42 @@ describe('hook manifest builders', () => {
     // or a blocking decision accompanies the context; additionalContext on its
     // own is dropped as the session settles.
     assert.match(source, /return \{ continue: true, additionalContext: text \}/);
+  });
+
+  it('executes the oh-my-pi hook with Node instead of recursively spawning OMP', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'impeccable-omp-hook-'));
+    const modulePath = path.join(root, 'hooks', 'post', 'impeccable.mjs');
+    const hookPath = path.join(root, 'skills', 'impeccable', 'scripts', 'hook.mjs');
+    fs.mkdirSync(path.dirname(modulePath), { recursive: true });
+    fs.mkdirSync(path.dirname(hookPath), { recursive: true });
+    fs.writeFileSync(modulePath, buildOmpHookModule());
+    fs.writeFileSync(hookPath, `
+let stdin = '';
+for await (const chunk of process.stdin) stdin += chunk;
+const event = JSON.parse(stdin);
+if (event.hook_event_name !== 'Stop' || event.stop_hook_active !== false) process.exit(2);
+process.stdout.write(JSON.stringify({
+  hookSpecificOutput: { additionalContext: 'deep finding' },
+}));
+`);
+
+    const handlers = new Map();
+    const execPath = process.execPath;
+    try {
+      const loaded = await import(`${pathToFileURL(modulePath).href}?case=${Date.now()}`);
+      loaded.default({ on: (name, handler) => handlers.set(name, handler) });
+      process.execPath = path.join(root, 'omp');
+
+      const result = await handlers.get('session_stop')(
+        { stop_hook_active: false },
+        { cwd: root },
+      );
+
+      assert.deepEqual(result, { continue: true, additionalContext: 'deep finding' });
+    } finally {
+      process.execPath = execPath;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('probes the node runtime everywhere, and notices only where a channel exists', () => {
