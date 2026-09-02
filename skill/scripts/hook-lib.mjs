@@ -1257,6 +1257,10 @@ export function resolveTargetFiles(event, projectCwd) {
   const out = [];
   const add = (filePath) => {
     if (typeof filePath !== 'string' || !filePath) return;
+    // Skip virtual device paths (xd://, artifact://, memory://, etc.) — a scheme
+    // starts with a letter/digit and ends at the first "://" so "/proj/src/x.ts"
+    // is not caught even if its name happens to contain "://".
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(filePath)) return;
     if (!out.includes(filePath)) out.push(filePath);
   };
 

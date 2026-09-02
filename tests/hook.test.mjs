@@ -3129,6 +3129,21 @@ describe('resolveTargetFiles()', () => {
   it('accepts a top-level file_path', () => {
     assert.deepEqual(resolveTargetFiles({ file_path: '/a/c.css' }, '/proj'), ['/a/c.css']);
   });
+
+  it('returns empty for virtual device paths (xd://, artifact://, etc.)', () => {
+    // These are not files and should never be scanned. The extension filter in
+    // runHook() also catches them (skipped: extension), but resolveTargetFiles
+    // must not forward them to resolveFileContext().
+    for (const virtual of ['xd://lsp', 'artifact://abc', 'memory://xyz', 'skill://foo']) {
+      assert.deepEqual(resolveTargetFiles({ tool_input: { file_path: virtual } }, '/proj'), [],
+        `virtual device path "${virtual}" must not produce a file entry`);
+    }
+  });
+
+  it('keeps local paths containing a URI delimiter after the root', () => {
+    const local = '/proj/src/protocol://Card.tsx';
+    assert.deepEqual(resolveTargetFiles({ tool_input: { file_path: local } }, '/proj'), [local]);
+  });
 });
 
 describe('resolveHarness() / normalizeHookEvent()', () => {
