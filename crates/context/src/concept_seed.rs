@@ -738,6 +738,20 @@ mod local_catalog_tests {
     }
 
     #[test]
+    fn a_directory_where_a_catalog_file_belongs_is_unreadable_not_missing() {
+        // The contract documents concept-catalog-unreadable; nothing reached it
+        // until this case. A directory named concept-ingredients.json exists,
+        // so it is not absent, but it cannot be read as a catalog either.
+        let d = good_catalog("file-is-a-directory");
+        std::fs::remove_file(d.join("concept-ingredients.json")).unwrap();
+        std::fs::create_dir(d.join("concept-ingredients.json")).unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "concept-catalog-unreadable");
+        assert!(f.detail.contains("concept-ingredients.json"), "detail should name the path: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn validation_detail_is_capped_rather_than_dumped() {
         let d = good_catalog("concept-invalid-many");
         std::fs::write(d.join("concept-ingredients.json"), "{\"schemaVersion\":1}").unwrap();
