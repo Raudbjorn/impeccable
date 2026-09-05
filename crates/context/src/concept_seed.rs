@@ -216,19 +216,101 @@ fn render_composition(c: &Value, index: Option<usize>) -> String {
     )
 }
 
-struct Local {
+#[derive(Debug)]
+pub(crate) struct Local {
     concepts: Vec<Value>,
     compositions: Vec<Value>,
 }
 
-fn load_local(catalog_dir: &str) -> Option<Local> {
-    let cat = read_concept_catalog(&jsp::join(&[catalog_dir, "concept-ingredients.json"]), &jsp::join(&[catalog_dir, "concept-reviews.json"]))?;
+/// A configured catalog that exists but cannot be used, and why.
+///
+/// `category` is the stable part: diagnostics assert on it, not on the prose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SeedFault {
+    pub category: &'static str,
+    pub detail: String,
+}
+
+/// What a catalog directory turned out to hold.
+#[derive(Debug)]
+pub(crate) enum LocalOutcome {
+    /// No catalog here. At the implicit default path this is the disclosed
+    /// assignment-only mode, not a failure.
+    Absent,
+    Valid(Local),
+    /// Present and broken. Never reported as absent, whatever the path.
+    Failed(SeedFault),
+}
+
+pub(crate) fn load_local_checked(catalog_dir: &str) -> LocalOutcome {
+    let concept = read_concept_catalog_checked(
+        &jsp::join(&[catalog_dir, "concept-ingredients.json"]),
+        &jsp::join(&[catalog_dir, "concept-reviews.json"]),
+    );
+    let cat = match concept {
+        Ok(c) => c,
+        // A catalog that was never placed here is not a failure; the caller
+        // decides whether an absent catalog at THIS path is acceptable.
+        Err(f) if f.is_missing() => return LocalOutcome::Absent,
+        Err(f) => return LocalOutcome::Failed(concept_fault(&f)),
+    };
     let errors = validate_concept_catalog(&cat.catalog, &cat.review_data);
     if !errors.is_empty() {
-        return None;
+        // Lead with a few errors and say how many are left. A full dump of a
+        // badly broken catalog buries the first thing worth fixing.
+        const SHOWN: usize = 5;
+        let shown = errors.iter().take(SHOWN).cloned().collect::<Vec<_>>().join("; ");
+        let rest = errors.len().saturating_sub(SHOWN);
+        let tail = if rest > 0 { format!(" (+{} more)", rest) } else { String::new() };
+        return LocalOutcome::Failed(SeedFault {
+            category: "concept-catalog-invalid",
+            // Validation reads the ingredients and the reviews together, so a
+            // failure belongs to the pair, not to whichever file it was found in.
+            detail: format!("the concept catalog in {} did not pass validation: {}{}", catalog_dir, shown, tail),
+        });
     }
-    let comp = read_composition_catalog(&jsp::join(&[catalog_dir, "composition-ingredients.json"]), &jsp::join(&[catalog_dir, "composition-reviews.json"]))?;
-    Some(Local { concepts: cat.concepts, compositions: comp.compositions })
+    let composition = read_composition_catalog_checked(
+        &jsp::join(&[catalog_dir, "composition-ingredients.json"]),
+        &jsp::join(&[catalog_dir, "composition-reviews.json"]),
+    );
+    let comp = match composition {
+        Ok(c) => c,
+        // No composition files is the same fall-through it has always been:
+        // there is no supported concept-only mode to promote it into.
+        Err(f) if f.is_missing() => return LocalOutcome::Absent,
+        Err(f) => return LocalOutcome::Failed(composition_fault(&f)),
+    };
+    LocalOutcome::Valid(Local { concepts: cat.concepts, compositions: comp.compositions })
+}
+
+/// One actionable diagnostic: stable category, what went wrong, how to proceed.
+/// Carries paths and parser messages only, never file contents or environment
+/// values other than the catalog path the caller set itself.
+fn seed_catalog_error(category: &str, detail: &str, explicit: bool) -> String {
+    let recovery = if explicit {
+        "Fix the catalog it points at, or unset IMPECCABLE_CATALOG_DIR to fall back to the disclosed assignment-only seed."
+    } else {
+        "Fix or remove the catalog files at that path to fall back to the disclosed assignment-only seed."
+    };
+    format!("concept-seed: {}\n  {}\n  {}", category, detail, recovery)
+}
+
+fn concept_fault(f: &CatalogFault) -> SeedFault {
+    catalog_fault(f, "concept-catalog-unreadable", "concept-catalog-malformed")
+}
+
+fn composition_fault(f: &CatalogFault) -> SeedFault {
+    catalog_fault(f, "composition-catalog-unreadable", "composition-catalog-malformed")
+}
+
+fn catalog_fault(f: &CatalogFault, unreadable: &'static str, malformed: &'static str) -> SeedFault {
+    match f {
+        CatalogFault::Unreadable { path } => SeedFault { category: unreadable, detail: format!("{} could not be read", path) },
+        // The fault already says whether this is a syntax problem or a shape
+        // problem; do not relabel a file that parsed as unparseable.
+        CatalogFault::Malformed { path, detail } => SeedFault { category: malformed, detail: format!("{}: {}", path, detail) },
+        CatalogFault::Missing { path } => SeedFault { category: unreadable, detail: format!("{} is missing", path) },
+    }
 }
 
 struct RollData {
@@ -324,10 +406,29 @@ fn render_concept_seed(env: &Env, cwd: &str, budget: &mut ApiBudget, a: &SeedArg
     let dealt_str = dealt.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ");
 
     // data resolution
-    let catalog_dir = env.get("IMPECCABLE_CATALOG_DIR").filter(|v| !v.is_empty()).cloned().unwrap_or_else(|| {
+    //
+    // An explicitly configured catalog is a promise the caller made. If it
+    // cannot be honoured, say so and exit nonzero; do not quietly fall through
+    // to the API or the assignment-only seed, which reads as "no catalog here"
+    // and hides a typo in IMPECCABLE_CATALOG_DIR or a broken file.
+    let explicit_dir = env.get("IMPECCABLE_CATALOG_DIR").filter(|v| !v.is_empty()).cloned();
+    let catalog_dir = explicit_dir.clone().unwrap_or_else(|| {
         crate::provider::detect(env, cwd).skill_dir.map(|d| jsp::join(&[&d, "scripts"])).unwrap_or_else(|| ".".to_string())
     });
-    let data: Option<RollData> = if let Some(local) = load_local(&catalog_dir) {
+    if let Some(dir) = &explicit_dir {
+        if !crate::util::is_dir(dir) {
+            return Err(seed_catalog_error(
+                "catalog-directory-missing",
+                &format!("IMPECCABLE_CATALOG_DIR is set to {}, which is not a directory", dir),
+                true,
+            ));
+        }
+    }
+    let local_catalog = load_local_checked(&catalog_dir);
+    if let LocalOutcome::Failed(f) = &local_catalog {
+        return Err(seed_catalog_error(f.category, &f.detail, explicit_dir.is_some()));
+    }
+    let data: Option<RollData> = if let LocalOutcome::Valid(local) = local_catalog {
         let sel = select_approved_challengers(scope, key, reroll, mode, &local.concepts)?;
         let comps = select_approved_compositions(scope, key, reroll, mode, grain, platform, &local.compositions, 3);
         Some(RollData {
@@ -548,5 +649,133 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
             io.err(&format!("{}\n", msg));
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod local_catalog_tests {
+    use super::*;
+
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/concept-catalog");
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "impeccable-seed-local-{}-{}-{}",
+            name,
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// Copy the shipped fixture catalog so a test can break exactly one file.
+    fn good_catalog(name: &str) -> std::path::PathBuf {
+        let d = tmp(name);
+        for f in ["concept-ingredients.json", "concept-reviews.json", "composition-ingredients.json", "composition-reviews.json"] {
+            std::fs::copy(std::path::Path::new(FIXTURES).join(f), d.join(f)).unwrap();
+        }
+        d
+    }
+
+    fn fault(outcome: LocalOutcome) -> SeedFault {
+        match outcome {
+            LocalOutcome::Failed(f) => f,
+            other => panic!("expected Failed, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn valid_catalog_directory_loads() {
+        let d = good_catalog("valid");
+        match load_local_checked(&d.to_string_lossy()) {
+            LocalOutcome::Valid(local) => {
+                assert!(!local.concepts.is_empty(), "fixture catalog should yield concepts");
+                assert!(!local.compositions.is_empty(), "fixture catalog should yield compositions");
+            }
+            other => panic!("expected Valid, got {:?}", other),
+        }
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn empty_directory_is_absent_not_failed() {
+        let d = tmp("empty");
+        assert!(matches!(load_local_checked(&d.to_string_lossy()), LocalOutcome::Absent));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn missing_composition_files_stay_absent() {
+        // Today's contract has no concept-only mode: a catalog without
+        // compositions falls through rather than half-loading.
+        let d = tmp("concepts-only");
+        for f in ["concept-ingredients.json", "concept-reviews.json"] {
+            std::fs::copy(std::path::Path::new(FIXTURES).join(f), d.join(f)).unwrap();
+        }
+        assert!(matches!(load_local_checked(&d.to_string_lossy()), LocalOutcome::Absent));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn malformed_concept_catalog_reports_its_own_category() {
+        let d = good_catalog("concept-broken");
+        std::fs::write(d.join("concept-ingredients.json"), "{ not json").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "concept-catalog-malformed");
+        assert!(f.detail.contains("concept-ingredients.json"), "detail should name the file: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn invalid_concept_catalog_lists_validation_errors() {
+        let d = good_catalog("concept-invalid");
+        std::fs::write(d.join("concept-ingredients.json"), "{\"schemaVersion\":1}").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "concept-catalog-invalid");
+        assert!(f.detail.contains("schemaVersion"), "detail should carry a validation error: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn validation_detail_is_capped_rather_than_dumped() {
+        let d = good_catalog("concept-invalid-many");
+        std::fs::write(d.join("concept-ingredients.json"), "{\"schemaVersion\":1}").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "concept-catalog-invalid");
+        let listed = f.detail.matches("; ").count() + 1;
+        assert!(listed <= 6, "a diagnostic should lead with a few errors, not dump every one ({} listed): {}", listed, f.detail);
+        assert!(f.detail.contains("more"), "the detail should say how many errors it did not print: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_wrong_shape_is_not_described_as_invalid_json() {
+        let d = good_catalog("shape-not-syntax");
+        std::fs::write(d.join("composition-reviews.json"), "null").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert!(!f.detail.contains("not valid JSON"), "`null` parses; calling it invalid JSON sends the reader hunting for a syntax error: {}", f.detail);
+        assert!(f.detail.contains("null"), "the detail should name the actual problem: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn malformed_composition_catalog_does_not_read_as_missing_concepts() {
+        let d = good_catalog("composition-broken");
+        std::fs::write(d.join("composition-ingredients.json"), "{ nope").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "composition-catalog-malformed");
+        assert!(f.detail.contains("composition-ingredients.json"), "detail should name the file: {}", f.detail);
+        assert!(!f.detail.contains("concept-ingredients.json"), "a broken composition file must not implicate the concept catalog: {}", f.detail);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn malformed_composition_reviews_are_a_composition_fault() {
+        let d = good_catalog("composition-reviews-broken");
+        std::fs::write(d.join("composition-reviews.json"), "null").unwrap();
+        let f = fault(load_local_checked(&d.to_string_lossy()));
+        assert_eq!(f.category, "composition-catalog-malformed");
+        std::fs::remove_dir_all(d).unwrap();
     }
 }

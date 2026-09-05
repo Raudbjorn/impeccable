@@ -1,7 +1,7 @@
 //! JS: lib/concept-catalog.mjs + lib/composition-catalog.mjs (the parts the
 //! seeder uses: read + merge, validate concept catalog, pool revision).
 
-use crate::util::{js_trim, safe_read, utf16_len};
+use crate::util::{js_trim, utf16_len};
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -183,6 +183,44 @@ pub fn concept_content_hash(c: &Value) -> String {
     sha256_hex(&payload)[..12].to_string()
 }
 
+/// Why a catalog file could not be turned into a usable catalog.
+///
+/// `read_concept_catalog` / `read_composition_catalog` collapse every one of
+/// these into `None`, which makes a broken file indistinguishable from a
+/// catalog that was never configured. The `_checked` variants keep the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogFault {
+    /// The file is not there. At an implicit default path this is not an error.
+    Missing { path: String },
+    /// Present but the bytes could not be read.
+    Unreadable { path: String },
+    /// Read, but not JSON, or JSON of a shape the loader cannot use.
+    Malformed { path: String, detail: String },
+}
+
+impl CatalogFault {
+    pub fn path(&self) -> &str {
+        match self {
+            CatalogFault::Missing { path } | CatalogFault::Unreadable { path } | CatalogFault::Malformed { path, .. } => path,
+        }
+    }
+    pub fn is_missing(&self) -> bool {
+        matches!(self, CatalogFault::Missing { .. })
+    }
+}
+
+/// Read one catalog JSON file, keeping apart "not there" from "there and broken".
+fn read_catalog_file(path: &str) -> Result<Value, CatalogFault> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(CatalogFault::Missing { path: path.to_string() }),
+        Err(_) => return Err(CatalogFault::Unreadable { path: path.to_string() }),
+    };
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    serde_json::from_str::<Value>(&text).map_err(|e| CatalogFault::Malformed { path: path.to_string(), detail: format!("not valid JSON: {}", e) })
+}
+
+#[derive(Debug)]
 pub struct ConceptCatalog {
     pub catalog: Value,
     pub review_data: Value,
@@ -193,13 +231,20 @@ fn obj_get<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.as_object().and_then(|o| o.get(key))
 }
 
-/// JS: readConceptCatalog
+/// JS: readConceptCatalog. Kept as the `Option` shape callers already use;
+/// the reason a load failed is available from `read_concept_catalog_checked`.
 pub fn read_concept_catalog(catalog_path: &str, reviews_path: &str) -> Option<ConceptCatalog> {
-    let catalog: Value = serde_json::from_str(&safe_read(catalog_path)?).ok()?;
-    let review_data: Value = serde_json::from_str(&safe_read(reviews_path)?).ok()?;
-    // reviewData.reviews || {}  (throws if reviewData is null -> caught -> None)
+    read_concept_catalog_checked(catalog_path, reviews_path).ok()
+}
+
+/// `read_concept_catalog` that reports why it failed.
+pub fn read_concept_catalog_checked(catalog_path: &str, reviews_path: &str) -> Result<ConceptCatalog, CatalogFault> {
+    let catalog = read_catalog_file(catalog_path)?;
+    let review_data = read_catalog_file(reviews_path)?;
+    // JS read `reviewData.reviews`, which throws on a null payload. A null
+    // payload is a shape problem in a file that exists, never an absent file.
     if review_data.is_null() {
-        return None;
+        return Err(CatalogFault::Malformed { path: reviews_path.to_string(), detail: "the review payload is null; it must be an object".to_string() });
     }
     let reviews = obj_get(&review_data, "reviews").cloned().filter(|r| crate::staleness::js_truthy(r)).unwrap_or(Value::Object(Map::new()));
     let wells: HashMap<String, Value> = obj_get(&catalog, "wells")
@@ -227,7 +272,7 @@ pub fn read_concept_catalog(catalog_path: &str, reviews_path: &str) -> Option<Co
             concepts.push(Value::Object(m));
         }
     }
-    Some(ConceptCatalog { catalog, review_data, concepts })
+    Ok(ConceptCatalog { catalog, review_data, concepts })
 }
 
 fn is_int(v: Option<&Value>) -> Option<i64> {
@@ -487,16 +532,25 @@ pub fn utf16_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
+#[derive(Debug)]
 pub struct CompositionCatalog {
     pub compositions: Vec<Value>,
 }
 
-/// JS: readCompositionCatalog
+/// JS: readCompositionCatalog. See `read_concept_catalog` on the two shapes.
 pub fn read_composition_catalog(catalog_path: &str, reviews_path: &str) -> Option<CompositionCatalog> {
-    let catalog: Value = serde_json::from_str(&safe_read(catalog_path)?).ok()?;
-    let review_data: Value = serde_json::from_str(&safe_read(reviews_path)?).ok()?;
-    if review_data.is_null() || catalog.is_null() {
-        return None;
+    read_composition_catalog_checked(catalog_path, reviews_path).ok()
+}
+
+/// `read_composition_catalog` that reports why it failed.
+pub fn read_composition_catalog_checked(catalog_path: &str, reviews_path: &str) -> Result<CompositionCatalog, CatalogFault> {
+    let catalog = read_catalog_file(catalog_path)?;
+    let review_data = read_catalog_file(reviews_path)?;
+    if catalog.is_null() {
+        return Err(CatalogFault::Malformed { path: catalog_path.to_string(), detail: "the catalog payload is null; it must be an object".to_string() });
+    }
+    if review_data.is_null() {
+        return Err(CatalogFault::Malformed { path: reviews_path.to_string(), detail: "the review payload is null; it must be an object".to_string() });
     }
     let reviews = obj_get(&review_data, "reviews").cloned().filter(|r| crate::staleness::js_truthy(r)).unwrap_or(Value::Object(Map::new()));
     let families: HashMap<String, Value> = obj_get(&catalog, "families")
@@ -522,5 +576,93 @@ pub fn read_composition_catalog(catalog_path: &str, reviews_path: &str) -> Optio
             Value::Object(m)
         })
         .collect();
-    Some(CompositionCatalog { compositions })
+    Ok(CompositionCatalog { compositions })
+}
+
+#[cfg(test)]
+mod catalog_fault_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "impeccable-catalog-fault-{}-{}-{}",
+            name,
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn p(dir: &std::path::Path, name: &str) -> String {
+        dir.join(name).to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn concept_absent_file_reports_missing() {
+        let d = tmp("concept-missing");
+        let fault = read_concept_catalog_checked(&p(&d, "concept-ingredients.json"), &p(&d, "concept-reviews.json")).unwrap_err();
+        assert!(fault.is_missing(), "expected Missing, got {:?}", fault);
+        assert!(fault.path().ends_with("concept-ingredients.json"), "fault should name the file it looked for: {:?}", fault);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn concept_malformed_json_is_not_missing() {
+        let d = tmp("concept-malformed");
+        std::fs::write(d.join("concept-ingredients.json"), "{ not json").unwrap();
+        std::fs::write(d.join("concept-reviews.json"), "{\"reviews\":{}}").unwrap();
+        let fault = read_concept_catalog_checked(&p(&d, "concept-ingredients.json"), &p(&d, "concept-reviews.json")).unwrap_err();
+        assert!(!fault.is_missing(), "a broken file must not read as absent: {:?}", fault);
+        assert!(matches!(fault, CatalogFault::Malformed { .. }), "expected Malformed, got {:?}", fault);
+        assert!(fault.path().ends_with("concept-ingredients.json"));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn concept_malformed_reviews_names_the_reviews_file() {
+        let d = tmp("reviews-malformed");
+        std::fs::write(d.join("concept-ingredients.json"), "{\"families\":[]}").unwrap();
+        std::fs::write(d.join("concept-reviews.json"), "nope").unwrap();
+        let fault = read_concept_catalog_checked(&p(&d, "concept-ingredients.json"), &p(&d, "concept-reviews.json")).unwrap_err();
+        assert!(fault.path().ends_with("concept-reviews.json"), "the reviews file is the broken one: {:?}", fault);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn concept_valid_catalog_loads() {
+        let repo = env!("CARGO_MANIFEST_DIR");
+        let fixtures = std::path::Path::new(repo).join("../../tests/fixtures/concept-catalog");
+        let cat = read_concept_catalog_checked(&p(&fixtures, "concept-ingredients.json"), &p(&fixtures, "concept-reviews.json"))
+            .expect("the shipped fixture catalog must load");
+        assert!(!cat.concepts.is_empty(), "fixture catalog should yield concepts");
+    }
+
+    #[test]
+    fn composition_malformed_json_is_not_missing() {
+        let d = tmp("composition-malformed");
+        std::fs::write(d.join("composition-ingredients.json"), "{ nope").unwrap();
+        std::fs::write(d.join("composition-reviews.json"), "{\"reviews\":{}}").unwrap();
+        let fault = read_composition_catalog_checked(&p(&d, "composition-ingredients.json"), &p(&d, "composition-reviews.json")).unwrap_err();
+        assert!(matches!(fault, CatalogFault::Malformed { .. }), "expected Malformed, got {:?}", fault);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn composition_absent_file_reports_missing() {
+        let d = tmp("composition-missing");
+        let fault = read_composition_catalog_checked(&p(&d, "composition-ingredients.json"), &p(&d, "composition-reviews.json")).unwrap_err();
+        assert!(fault.is_missing(), "expected Missing, got {:?}", fault);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn null_review_payload_is_malformed_not_missing() {
+        let d = tmp("null-reviews");
+        std::fs::write(d.join("concept-ingredients.json"), "{\"families\":[]}").unwrap();
+        std::fs::write(d.join("concept-reviews.json"), "null").unwrap();
+        let fault = read_concept_catalog_checked(&p(&d, "concept-ingredients.json"), &p(&d, "concept-reviews.json")).unwrap_err();
+        assert!(matches!(fault, CatalogFault::Malformed { .. }), "a null reviews payload is a shape problem, not an absent file: {:?}", fault);
+        std::fs::remove_dir_all(d).unwrap();
+    }
 }

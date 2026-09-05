@@ -1,0 +1,7 @@
+{
+  "stdout": "",
+  "stderr": "concept-seed: concept-catalog-invalid\n  the concept catalog in <WS>/catalog did not pass validation: catalog.schemaVersion must be 7 or newer; catalog.catalogVersion must be a non-empty string; catalog.qualityBar.principle must define the universal creative bar; catalog.qualityBar.rejectIf must define at least five rejection gates; catalog.qualityBar.reviewAxes must define at least eight review axes (+39 more)\n  Fix the catalog it points at, or unset IMPECCABLE_CATALOG_DIR to fall back to the disclosed assignment-only seed.\n",
+  "exit": 1,
+  "signal": null,
+  "files": {}
+}

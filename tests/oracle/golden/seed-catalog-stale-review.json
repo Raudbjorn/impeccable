@@ -1,0 +1,7 @@
+{
+  "stdout": "",
+  "stderr": "concept-seed: concept-catalog-invalid\n  the concept catalog in <WS>/catalog did not pass validation: review fixture-canon-family-card-index is stale\n  Fix the catalog it points at, or unset IMPECCABLE_CATALOG_DIR to fall back to the disclosed assignment-only seed.\n",
+  "exit": 1,
+  "signal": null,
+  "files": {}
+}

@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { REPO_ROOT } from '../lib.mjs';
 
 const WS = '<WS>';
 
@@ -167,8 +168,24 @@ const imagesSetup = (ws) => {
 };
 
 const CATALOG = `${REPO}/tests/fixtures/concept-catalog`;
+const CATALOG_REAL = path.join(REPO_ROOT, 'tests/fixtures/concept-catalog');
 const seedEnv = (extra = {}) => env({ IMPECCABLE_CATALOG_DIR: CATALOG, IMPECCABLE_API_URL: 'http://127.0.0.1:9/api', IMPECCABLE_API_TIMEOUT: '300', ...extra });
-const degradedEnv = (extra = {}) => env({ IMPECCABLE_CATALOG_DIR: `${WS}/no-such-catalog`, IMPECCABLE_API_URL: 'http://127.0.0.1:9/api', IMPECCABLE_API_TIMEOUT: '300', ...extra });
+// No explicit catalog and no reachable API: the disclosed assignment-only mode.
+// Deliberately does NOT point IMPECCABLE_CATALOG_DIR at a missing directory --
+// an explicit catalog directory that is not there is now a hard failure, which
+// is what the seed-catalog-dir-missing case pins.
+const degradedEnv = (extra = {}) => env({ IMPECCABLE_CATALOG_DIR: null, IMPECCABLE_API_URL: 'http://127.0.0.1:9/api', IMPECCABLE_API_TIMEOUT: '300', ...extra });
+
+// An explicit catalog directory inside the workspace, seeded from the good
+// fixture, with one file replaced so exactly one failure mode is exercised.
+const brokenCatalogEnv = (extra = {}) => env({ IMPECCABLE_CATALOG_DIR: `${WS}/catalog`, IMPECCABLE_API_URL: 'http://127.0.0.1:9/api', IMPECCABLE_API_TIMEOUT: '300', ...extra });
+const stageCatalog = (ws, replace = {}) => {
+  fs.mkdirSync(path.join(ws, 'catalog'), { recursive: true });
+  for (const f of ['concept-ingredients.json', 'concept-reviews.json', 'composition-ingredients.json', 'composition-reviews.json']) {
+    if (Object.prototype.hasOwnProperty.call(replace, f)) fs.writeFileSync(path.join(ws, 'catalog', f), replace[f]);
+    else fs.copyFileSync(path.join(CATALOG_REAL, f), path.join(ws, 'catalog', f));
+  }
+};
 
 const QUESTION_PAYLOAD = { title: 'Pick', options: [{ id: 'a', label: 'A', thesis: 'One.' }, { id: 'b', label: 'B', thesis: 'Two.' }] };
 
@@ -672,6 +689,21 @@ const cases = [
   { id: 'seed-degraded-safer', verb: 'concept-seed', workspace: 'ctx-product-only', args: ['--scope', 'direction', '--from', 'oracle-key-1', '--reroll', '1', '--register', 'safer'], env: degradedEnv() },
   { id: 'seed-degraded-bolder', verb: 'concept-seed', workspace: 'ctx-product-only', args: ['--scope', 'direction', '--from', 'oracle-key-1', '--reroll', '1', '--register', 'bolder'], env: degradedEnv() },
   { id: 'seed-degraded-no-product-gate', verb: 'concept-seed', workspace: 'ctx-empty', args: ['--scope', 'direction', '--from', 'k1'], env: degradedEnv() },
+  // Explicit catalog configuration that cannot be honoured fails loudly instead
+  // of looking like an absent catalog (feature 05).
+  { id: 'seed-catalog-dir-missing', verb: 'concept-seed', workspace: 'ctx-product-only', args: ['--scope', 'direction', '--from', 'oracle-key-1'], env: env({ IMPECCABLE_CATALOG_DIR: `${WS}/no-such-catalog`, IMPECCABLE_API_URL: 'http://127.0.0.1:9/api', IMPECCABLE_API_TIMEOUT: '300' }) },
+  { id: 'seed-catalog-concept-malformed', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => stageCatalog(ws, { 'concept-ingredients.json': '{ not json\n' }), args: ['--scope', 'direction', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-concept-invalid', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => stageCatalog(ws, { 'concept-ingredients.json': JSON.stringify({ schemaVersion: 1 }) + '\n' }), args: ['--scope', 'direction', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-composition-malformed', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => stageCatalog(ws, { 'composition-ingredients.json': '{ nope\n' }), args: ['--scope', 'surface', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-composition-reviews-null', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => stageCatalog(ws, { 'composition-reviews.json': 'null\n' }), args: ['--scope', 'surface', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-compositions-absent', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => { fs.mkdirSync(path.join(ws, 'catalog'), { recursive: true }); for (const f of ['concept-ingredients.json', 'concept-reviews.json']) fs.copyFileSync(path.join(CATALOG_REAL, f), path.join(ws, 'catalog', f)); }, args: ['--scope', 'surface', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-stale-review', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => {
+    const reviews = JSON.parse(fs.readFileSync(path.join(CATALOG_REAL, 'concept-reviews.json'), 'utf8'));
+    const first = Object.keys(reviews.reviews).sort()[0];
+    reviews.reviews[first].formHash = 'stale0000000';
+    stageCatalog(ws, { 'concept-reviews.json': JSON.stringify(reviews, null, 2) + '\n' });
+  }, args: ['--scope', 'direction', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
+  { id: 'seed-catalog-staged-valid', verb: 'concept-seed', workspace: 'ctx-product-only', setup: (ws) => stageCatalog(ws), args: ['--scope', 'direction', '--mode', 'persuade', '--from', 'oracle-key-1'], env: brokenCatalogEnv() },
   { id: 'seed-chosen-telemetry-off', verb: 'concept-seed', workspace: 'ctx-empty', args: ['--chosen', 'some-id', '--kind', 'challenger', '--from', 'k1', '--scope', 'direction'], env: seedEnv() },
   { id: 'seed-kind-assigned-telemetry-off', verb: 'concept-seed', workspace: 'ctx-empty', args: ['--kind', 'assigned', '--from', 'k1', '--scope', 'direction'], env: seedEnv() },
   { id: 'seed-chosen-bad-kind', verb: 'concept-seed', workspace: 'ctx-empty', args: ['--chosen', 'x', '--kind', 'random', '--from', 'k1'], env: seedEnv({ IMPECCABLE_NO_TELEMETRY: null, DO_NOT_TRACK: null }) },
