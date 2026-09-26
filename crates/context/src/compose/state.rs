@@ -156,7 +156,7 @@ pub struct Store {
 /// invocation (compose's top-level verbs each load their own project state
 /// independently), and a fresh runtime per call would be pure overhead for
 /// what is, underneath, always a local SQLite file with no real concurrency.
-fn shared_runtime() -> Result<&'static tokio::runtime::Runtime> {
+pub(crate) fn shared_runtime() -> Result<&'static tokio::runtime::Runtime> {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_current_thread()

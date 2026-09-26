@@ -65,6 +65,8 @@ fn run(args: &[String], io: &mut Io) -> i32 {
         "doctor" => impeccable_context::run_doctor(rest, io),
         "concept-seed" => impeccable_context::run_concept_seed(rest, io),
         "compose" => impeccable_context::compose::run(rest, io),
+        "catalog-db" => impeccable_context::compose::catalog_db::run(rest, io),
+        "import" => impeccable_context::compose::import::run(rest, io),
         "generate-image" => impeccable_context::run_generate_image(rest, io),
         "serve-question" => impeccable_context::run_serve_question(rest, io),
         // comp-fidelity verbs (crates/comp-verbs over crates/comp)

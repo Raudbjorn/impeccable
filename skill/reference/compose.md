@@ -1,4 +1,4 @@
-Process newly supplied sources into a reviewed design direction. Keep the user's originals in place. Never discover, import, migrate, or rewrite a pre-existing Compose corpus or database.
+Process newly supplied sources into a reviewed design direction. Keep the user's originals in place. Never auto-discover or silently migrate a pre-existing Compose corpus or catalog database. An explicit `--db <path>` naming an exact file, as `impeccable import` and `impeccable catalog-db` accept, is a deliberate action the caller asked for, not discovery.
 
 ## Workflow
 

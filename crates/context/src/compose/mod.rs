@@ -1,6 +1,7 @@
 //! Source-to-design processing with explicit provenance and project-local state.
 pub mod assessment;
 pub mod catalog;
+pub mod catalog_db;
 pub mod citations;
 pub mod derive;
 pub mod docling_reader;
@@ -8,6 +9,7 @@ mod export;
 mod extract;
 pub mod figures;
 pub mod glossary;
+pub mod import;
 pub mod layform;
 pub mod lineage;
 pub mod palette_math;
