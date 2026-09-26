@@ -34,3 +34,17 @@ url = "2"
 cap-std = "3"
 scraper = { version = "0.27", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+
+# Compose extraction. Feature set confirmed working (native-text, OCR, and
+# RT-DETR layout detection) against a real scanned survey book in
+# xberg-diagnosis.md (2026-09-26). `pdf-pdfium` is deliberately excluded:
+# it has no layout integration (`extract_core_pdfium` never calls
+# `maybe_run_layout_for_markdown`) and needs an external libpdfium.so this
+# workspace has no other reason to depend on. `layout: Some(default)` alone
+# does not run the native layout pass -- `use_layout_for_markdown: true` is
+# a separate, required switch (see the diagnosis for both failure modes).
+xberg = { version = "1.2.9", default-features = false, features = ["pdf", "pdf-native", "layout-detection", "layout-tract", "heuristics", "ocr", "tesseract-dynamic", "tokio-runtime"] }
+# xberg::extract() is async; this workspace is otherwise synchronous
+# (blocking `ureq`), so a verb calls it through a minimal current-thread
+# runtime rather than adopting async throughout.
+tokio = { version = "1", default-features = false, features = ["rt"] }

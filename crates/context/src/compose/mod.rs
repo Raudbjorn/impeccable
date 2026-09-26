@@ -1,11 +1,19 @@
 //! Source-to-design processing with explicit provenance and project-local state.
 pub mod assessment;
 pub mod catalog;
+pub mod citations;
+pub mod derive;
 mod export;
 mod extract;
+pub mod glossary;
+pub mod layform;
+pub mod lineage;
+pub mod palette_math;
 pub mod selection;
 pub mod source_http;
 pub mod state;
+mod text_match;
+pub mod triage;
 mod worker;
 use serde_json::{json, Value};
 use state::Result;

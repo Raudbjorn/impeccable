@@ -4,7 +4,7 @@ use super::{
     state::{self, Result},
 };
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 pub fn text_source(source: &Value) -> Result<Value> {
     let mut pages = Vec::new();
@@ -102,77 +102,41 @@ pub fn text_source(source: &Value) -> Result<Value> {
     )
 }
 
+/// Delegates to the faithful ports of `extract/triage.py`, `extract/glossary.py`,
+/// and `extract/lineage.py` (`triage.rs`, `glossary.rs`, `lineage.rs`), which
+/// this function previously duplicated as a smaller, approximate inline
+/// version (no strong/weak term weighting, no `MIN_COUNT` recurrence floor,
+/// no OCR-fragment filtering, and `lineage` always reported "unassessed").
+/// `routeApplied` stays `false`: this never changes a source's declared route
+/// in `sources.tsv`, only reports what the scorer would guess.
 fn triage(pages: &[Value]) -> Value {
-    let text = pages
-        .iter()
-        .filter_map(|p| p["text"].as_str())
-        .collect::<Vec<_>>()
-        .join("\n");
-    let available = pages
-        .iter()
-        .filter(|p| p["text"].as_str().unwrap_or("").chars().count() >= 200)
-        .count() as f64
-        / pages.len().max(1) as f64;
-    let count = |terms: &[&str]| {
-        terms
-            .iter()
-            .map(|term| {
-                regex::Regex::new(&format!(r"\b{}\b", regex::escape(term)))
-                    .unwrap()
-                    .find_iter(&text.to_lowercase())
-                    .count()
-            })
-            .sum::<usize>()
-    };
-    let identity = count(&[
-        "clear space",
-        "wordmark",
-        "minimum size",
-        "reproduction",
-        "visual identity",
-    ]);
-    let guidance = count(&[
-        "principle",
-        "exercise",
-        "technique",
-        "case study",
-        "bibliography",
-    ]);
-    let mut words = BTreeMap::new();
-    let word_re = regex::Regex::new(r"\w+").unwrap();
-    let mut total = 0;
-    for word in word_re.find_iter(&text) {
-        *words.entry(word.as_str()).or_insert(0usize) += 1;
-        total += 1;
-    }
-    let mut suspicion = vec![];
-    if text.chars().count() >= 200
-        && text.matches('\u{fffd}').count() as f64 / text.chars().count() as f64 > 0.02
-    {
-        suspicion.push("replacement-characters");
-    }
-    if total >= 30 && words.values().max().copied().unwrap_or(0) as f64 / total as f64 > 0.30 {
-        suspicion.push("repeated-text");
-    }
-    let mut terms: Vec<(&str, usize)> = vec![];
-    let mut positions = BTreeMap::new();
-    for term in regex::Regex::new(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){0,3}\b")
-        .unwrap()
-        .find_iter(&text)
-    {
-        let index = *positions.entry(term.as_str()).or_insert_with(|| {
-            terms.push((term.as_str(), 0));
-            terms.len() - 1
-        });
-        terms[index].1 += 1;
-    }
-    terms.sort_by_key(|e| std::cmp::Reverse(e.1));
-    json!({"textAvailability":if available>=0.6 {"text-available"}else if available>=0.25 {"text-sparse"}else{"image-only"},
-        "ocrCorrectness":"unassessed","suspicion":suspicion,
-        "routeOpinion":if identity>guidance{"identity"}else if guidance>identity{"guidance"}else{"undetermined"},
-        "routeApplied":false,"routeCounts":{"identity":identity,"guidance":guidance},
-        "glossary":terms.iter().take(30).map(|(term,count)|json!({"term":term,"count":count,"qualification":"candidate"})).collect::<Vec<_>>(),
-        "lineage":{"qualification":"unassessed","reason":"Tradition requires attributed source interpretation, not keyword certainty"}})
+    let texts: Vec<&str> = pages.iter().map(|p| p["text"].as_str().unwrap_or("")).collect();
+    let verdict = super::triage::text_verdict(&texts);
+    let route = super::triage::route_of(&texts);
+    let terms = super::glossary::ranked_terms(&texts);
+    let slots = super::glossary::candidates_by_slot(&terms);
+    let joined = texts.join("\n");
+    let lineage_ranked = super::lineage::detect(&joined);
+    json!({
+        "textAvailability": verdict.availability,
+        "ocrCorrectness": verdict.ocr_correctness,
+        "suspicion": verdict.suspicion,
+        "routeOpinion": route.route_scored,
+        "routeApplied": false,
+        "routeCounts": {"identity": route.identity_score, "guidance": route.guidance_score},
+        "glossary": terms.iter().take(30).map(|t| json!({
+            "term": t.term, "count": t.count, "firstPage": t.first_page, "pages": t.pages,
+            "qualification": "candidate",
+        })).collect::<Vec<_>>(),
+        "vernacularCandidates": slots.iter().map(|(slot, hits)| json!({
+            "slot": slot,
+            "candidates": hits.iter().map(|t| json!({"term": t.term, "count": t.count})).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "lineage": lineage_ranked.iter().filter(|r| r.score > 0.0).take(3).map(|r| json!({
+            "id": r.id, "tier": r.tier, "label": r.label,
+            "score": r.score, "confidence": r.confidence, "matched": r.matched,
+        })).collect::<Vec<_>>(),
+    })
 }
 
 #[cfg(test)]
@@ -181,14 +145,29 @@ mod tests {
     #[test]
     fn triage_retains_route_and_suspicion_without_claiming_approval() {
         let text = format!(
-            "Visual Identity\nclear space wordmark {}",
+            "Visual Identity\nclear space wordmark {}\nVisual Identity again.\nVisual Identity once more.",
             "word ".repeat(60)
         );
         let report = triage(&[json!({"text":text})]);
         assert_eq!(report["routeOpinion"], "identity");
         assert_eq!(report["routeApplied"], false);
         assert_eq!(report["textAvailability"], "text-available");
-        assert_eq!(report["suspicion"], json!(["repeated-text"]));
+        let suspicion = report["suspicion"][0].as_str().expect("one suspicion flag");
+        assert!(suspicion.contains("\"word\""), "{suspicion}");
         assert_eq!(report["glossary"][0]["term"], "Visual Identity");
+        assert_eq!(report["glossary"][0]["count"], 3);
+    }
+
+    #[test]
+    fn a_source_with_no_lineage_vocabulary_reports_no_traditions() {
+        let report = triage(&[json!({"text": "word ".repeat(60)})]);
+        assert_eq!(report["lineage"], json!([]));
+    }
+
+    #[test]
+    fn a_source_dense_in_a_traditions_vocabulary_names_it_in_lineage() {
+        let text = "helvetica akzidenz grotesk grid system flush left ragged right univers typographic grid sans serif ".repeat(3);
+        let report = triage(&[json!({"text": text})]);
+        assert_eq!(report["lineage"][0]["id"], "swiss-international-typographic");
     }
 }
