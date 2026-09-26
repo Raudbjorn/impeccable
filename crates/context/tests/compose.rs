@@ -48,11 +48,12 @@ fn invalid_drafts_are_retained_without_trimming_and_reviews_are_content_bound() 
     invalid["entries"][0]["system"][0] = json!("Palette/material: ".to_string() + &"x".repeat(200));
     let report = ws.run("validate", json!({"draft":invalid}));
     assert_eq!(report["valid"], false);
-    assert!(ws
-        .0
-        .join(".impeccable/compose/drafts")
-        .join(format!("{}.json", report["draftId"].as_str().unwrap()))
-        .exists());
+    // Drafts live in the compose SQLite store now, not as a file on disk;
+    // a successful `retained` lookup is the equivalent existence check.
+    assert!(state::Store::open(&ws.0)
+        .unwrap()
+        .retained("drafts", report["draftId"].as_str().unwrap())
+        .is_ok());
     assert!(execute(&ws.0, "review", &json!({"draftId":report["draftId"],"actor":"tester","authority":"human","verdict":"approved","reason":"reviewed"})).is_err());
     let valid = ws.run("validate", json!({"draft":draft()}));
     assert_eq!(valid["valid"], true, "{valid}");
@@ -89,14 +90,39 @@ fn source_hash_drift_and_corrupt_revisions_are_detected_without_touching_sources
     assert_eq!(ws.run("verify", json!({"deep":true}))["valid"], true);
     fs::write(&source, "changed").unwrap();
     assert_eq!(ws.run("verify", json!({"deep":true}))["valid"], false);
-    let (revision, _) = state::load(&ws.0).unwrap();
-    fs::write(
-        ws.0.join(".impeccable/compose/revisions")
-            .join(format!("{revision}.json")),
-        "{}",
-    )
-    .unwrap();
-    assert!(state::load(&ws.0).is_err());
+    let revision = {
+        let store = state::Store::open(&ws.0).unwrap();
+        store.load().unwrap().0
+    };
+    // Corrupt the stored revision by going around the app's own Store: the
+    // artifacts table has an immutable-row trigger that only blocks UPDATE,
+    // so simulate external tampering with a raw DELETE+INSERT under the same
+    // key, matching the app's real db file and schema.
+    let db_path = state::root(&ws.0).join("compose.sqlite");
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let db = turso::Builder::new_local(db_path.to_str().unwrap())
+            .build()
+            .await
+            .unwrap();
+        let conn = db.connect().unwrap();
+        conn.execute(
+            "DELETE FROM artifacts WHERE kind='revision' AND key=?1",
+            (revision.clone(),),
+        )
+        .await
+        .unwrap();
+        conn.execute(
+            "INSERT INTO artifacts(kind,key,content) VALUES('revision', ?1, '{}')",
+            (revision.clone(),),
+        )
+        .await
+        .unwrap();
+    });
+    assert!(state::Store::open(&ws.0).unwrap().load().is_err());
 }
 
 #[test]
@@ -248,7 +274,7 @@ fn revoked_adoptions_stop_applying_and_empty_manifests_fail_verification() {
     .is_err());
     ws.run("review", approval);
     assert!(impeccable_context::compose::catalog::approved(
-        &state::load(&ws.0).unwrap().1,
+        &state::Store::open(&ws.0).unwrap().load().unwrap().1,
         validated["draftId"].as_str().unwrap(),
         "human"
     ));
@@ -268,8 +294,11 @@ fn native_token_adoption_merges_without_rewriting_design_and_rejects_conflicts()
         "adopt",
         json!({"draftId":valid["draftId"],"reason":"Use documented tokens"}),
     );
-    let (_, project) = state::load(&ws.0).unwrap();
-    let ds = effective_design_system(&ws.0, &project).unwrap().unwrap();
+    let store = state::Store::open(&ws.0).unwrap();
+    let (_, project) = store.load().unwrap();
+    let ds = effective_design_system(&ws.0, &store, &project)
+        .unwrap()
+        .unwrap();
     assert!(impeccable_detect::design_system::is_allowed_color_raw(
         "#ffffff",
         Some(&ds)
@@ -294,7 +323,7 @@ fn native_token_adoption_merges_without_rewriting_design_and_rejects_conflicts()
     .unwrap_err()
     .contains("conflicts with DESIGN.md"));
     assert_eq!(
-        state::load(&ws.0).unwrap().1["adoptions"],
+        state::Store::open(&ws.0).unwrap().load().unwrap().1["adoptions"],
         project["adoptions"]
     );
 }

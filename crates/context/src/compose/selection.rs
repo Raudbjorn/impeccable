@@ -162,16 +162,16 @@ pub fn handle(cwd: &Path, input: &Value) -> Result<Value> {
         return Err("Invalid selection operation".into());
     }
     let _lock = state::Lock::acquire(cwd)?;
-    let sessions = state::root(cwd).join("sessions");
+    let store = state::Store::open(cwd)?;
     let (session_id, session) = if op == "start" {
         let brief = required(input, "brief")?;
         if brief.len() > 12000 {
             return Err("brief exceeds 12000 UTF-8 bytes".into());
         }
         let settings = normalized_settings(&input["settings"])?;
-        let (revision, project) = state::load(cwd)?;
+        let (revision, project) = store.load()?;
         let (mut concepts, mut compositions) =
-            catalog::pools(cwd, &project, required(&settings, "approvalPolicy")?)?;
+            catalog::pools(&store, &project, required(&settings, "approvalPolicy")?)?;
         let mode = settings["mode"].as_str();
         let platform = settings["platform"].as_str();
         let wanted = if settings["scope"] == "direction" {
@@ -234,11 +234,11 @@ pub fn handle(cwd: &Path, input: &Value) -> Result<Value> {
             return Err("No eligible project candidates; validate and review drafts, or select human-and-machine explicitly".into());
         }
         let session = json!({"settings":settings,"brief":brief,"revision":revision,"selector":fingerprint(),"concepts":candidates,"compositions":compositions,"lexicalSignal":signals});
-        let id = state::retain(&sessions, &session)?;
+        let id = store.retain("sessions", &session)?;
         (id, session)
     } else {
         let id = required(input, "session")?;
-        (id.to_string(), state::retained(&sessions, id)?)
+        (id.to_string(), store.retained("sessions", id)?)
     };
     if let Some(settings) = input["settings"].as_object() {
         for (k, v) in settings {
@@ -266,12 +266,8 @@ pub fn handle(cwd: &Path, input: &Value) -> Result<Value> {
     }) {
         return Err("register requires a steered direction reroll".into());
     }
-    let path = sessions.join(&session_id).join(format!(
-        "round-{round}-{}.json",
-        register.unwrap_or("normal")
-    ));
-    if path.exists() {
-        let saved = state::read(&path)?;
+    let round_key = format!("{session_id}:{round}:{}", register.unwrap_or("normal"));
+    if let Some(saved) = store.get("rounds", &round_key)? {
         if saved["hash"] != state::digest(&saved["response"]) {
             return Err("Corrupt saved round".into());
         }
@@ -288,7 +284,7 @@ pub fn handle(cwd: &Path, input: &Value) -> Result<Value> {
             if !["assigned", "pick", "challenger", "canon"].contains(&required(input, "kind")?) {
                 return Err("Invalid choice kind".into());
             }
-            let choice = state::retain(&sessions.join(&session_id).join("choices"), input)?;
+            let choice = store.retain(&format!("choices:{session_id}"), input)?;
             return Ok(json!({"protocol":1,"recorded":true,"choiceId":choice}));
         }
         return Ok(saved["response"].clone());
@@ -341,9 +337,10 @@ pub fn handle(cwd: &Path, input: &Value) -> Result<Value> {
         return Err("No eligible candidates for this round".into());
     }
     let response = json!({"protocol":1,"session":session_id,"round":round,"register":register,"settings":s,"source":"retrieval","poolRevision":session["revision"],"approvedCount":concepts.len(),"catalogCount":concepts.len()+compositions.len(),"retrieval":{"backend":SELECTOR,"lexicalSignal":session["lexicalSignal"],"quality":"deterministic baseline; not a probability or measured quality gain"},"record":{"slug":format!("{}-{round}",&session_id[..12]),"challengers":picks,"compositions":dealt,"stagings":dealt,"staging":dealt[0],"poolRevision":session["revision"],"approvedCount":concepts.len(),"catalogCount":concepts.len()+compositions.len()}});
-    state::atomic(
-        &path,
-        &state::canonical(&json!({"hash":state::digest(&response),"response":response})),
+    store.put(
+        "rounds",
+        &round_key,
+        &json!({"hash":state::digest(&response),"response":response}),
     )?;
     Ok(response)
 }

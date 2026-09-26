@@ -161,8 +161,8 @@ pub fn validate(draft: &Value, project: &Value) -> Vec<String> {
     errors
 }
 
-pub fn load_draft(cwd: &Path, key: &str) -> Result<Value> {
-    state::retained(&state::root(cwd).join("drafts"), key)
+pub fn load_draft(store: &state::Store, key: &str) -> Result<Value> {
+    store.retained("drafts", key)
 }
 pub fn review<'a>(project: &'a Value, key: &str) -> Option<&'a Value> {
     project["reviews"]
@@ -176,7 +176,7 @@ pub fn approved(project: &Value, key: &str, policy: &str) -> bool {
         r["verdict"] == "approved" && (r["authority"] == "human" || policy == "human-and-machine")
     })
 }
-pub fn pools(cwd: &Path, project: &Value, policy: &str) -> Result<(Vec<Value>, Vec<Value>)> {
+pub fn pools(store: &state::Store, project: &Value, policy: &str) -> Result<(Vec<Value>, Vec<Value>)> {
     let mut by_id: std::collections::BTreeMap<String, (Value, Value, String)> =
         std::collections::BTreeMap::new();
     for (key, status) in project["drafts"]
@@ -186,7 +186,7 @@ pub fn pools(cwd: &Path, project: &Value, policy: &str) -> Result<(Vec<Value>, V
         if status["valid"] != true || !approved(project, key, policy) {
             continue;
         }
-        let draft = load_draft(cwd, key)?;
+        let draft = load_draft(store, key)?;
         let decision = review(project, key).ok_or("Missing draft review")?.clone();
         for entry in draft["entries"].as_array().ok_or("Invalid draft entries")? {
             let id = required(entry, "id")?;
@@ -224,11 +224,7 @@ pub fn pools(cwd: &Path, project: &Value, policy: &str) -> Result<(Vec<Value>, V
         let mut references = vec![];
         for e in &trail {
             if let Some(run) = e["runId"].as_str() {
-                let output = state::read(
-                    &state::root(cwd)
-                        .join("runs")
-                        .join(format!("{}.json", state::id(run)?)),
-                )?;
+                let output = store.get("runs", state::id(run)?)?.ok_or("Unknown extraction run")?;
                 if let Some(page) = output["output"]["pages"]
                     .as_array()
                     .and_then(|pages| pages.iter().find(|p| p["page"] == e["page"]))

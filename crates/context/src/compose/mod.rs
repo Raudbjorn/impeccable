@@ -59,12 +59,13 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
         return selection::handle(cwd, input);
     }
     let _lock = state::Lock::acquire(cwd)?;
-    let (_, mut project) = state::load(cwd)?;
+    let store = state::Store::open(cwd)?;
+    let (_, mut project) = store.load()?;
     if command == "export" {
-        return export::run(cwd, &project, input);
+        return export::run(cwd, &store, &project, input);
     }
     let mut result = match command {
-        "source" => source(cwd, &mut project, input)?,
+        "source" => source(cwd, &store, &mut project, input)?,
         "derive" => {
             let source_id = required(input, "sourceId")?;
             if input["refresh"] == true {
@@ -105,11 +106,7 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
             let request = json!({"op":"extract","source":registered,"ocr":input["ocr"] == true,"pixelCap":4_000_000,"outputDir":state::root(cwd).join("renders").join(source_id)});
             let identity =
                 state::digest(&json!({"request":request,"worker":worker::extract_revision()}));
-            let run_path = state::root(cwd)
-                .join("runs")
-                .join(format!("{identity}.json"));
-            let run = if run_path.exists() {
-                let saved = state::read(&run_path)?;
+            let run = if let Some(saved) = store.get("runs", &identity)? {
                 if saved["inputHash"] != identity
                     || saved["outputHash"] != state::digest(&saved["output"])
                 {
@@ -129,12 +126,12 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
                             );
                         }
                         let run = json!({"schemaVersion":1,"inputHash":identity,"sourceId":source_id,"sourceHash":output["sourceHash"],"workerRevision":worker::extract_revision(),"outputHash":state::digest(&output),"output":output});
-                        state::atomic(&run_path, &state::canonical(&run))?;
+                        store.put("runs", &identity, &run)?;
                         run
                     }
                     Err(error) => {
-                        state::retain(
-                            &state::root(cwd).join("failures"),
+                        store.retain(
+                            "failures",
                             &json!({"request":request,"error":error,"at":nonce().to_string()}),
                         )?;
                         return Err(error);
@@ -147,7 +144,7 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
         }
         "validate" => {
             let draft = input.get("draft").ok_or("draft is required")?;
-            let key = state::retain(&state::root(cwd).join("drafts"), draft)?;
+            let key = store.retain("drafts", draft)?;
             let errors = catalog::validate(draft, &project);
             project["drafts"][&key] = json!({"valid":errors.is_empty(),"errors":errors});
             json!({"draftId":key,"valid":errors.is_empty(),"errors":errors})
@@ -189,7 +186,7 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
                 record
             } else {
                 let key = required(input, "draftId")?;
-                let draft = catalog::load_draft(cwd, key)?;
+                let draft = catalog::load_draft(&store, key)?;
                 if verdict == "approved" && !catalog::validate(&draft, &project).is_empty() {
                     return Err("Invalid drafts cannot be approved".into());
                 }
@@ -212,11 +209,11 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
             if !catalog::approved(&project, key, policy) {
                 return Err("Adoption requires an eligible content-bound approval".into());
             }
-            let draft = catalog::load_draft(cwd, key)?;
+            let draft = catalog::load_draft(&store, key)?;
             assessment::validate_exceptions(input.get("exceptions"))?;
             required(input, "reason")?;
             for adoption in project["adoptions"].as_array().unwrap() {
-                let previous = catalog::load_draft(cwd, required(adoption, "draftId")?)?;
+                let previous = catalog::load_draft(&store, required(adoption, "draftId")?)?;
                 for (name, value) in draft["tokens"]
                     .as_object()
                     .into_iter()
@@ -235,24 +232,22 @@ pub fn execute(cwd: &Path, command: &str, input: &Value) -> Result<Value> {
                 project["adoptions"] = json!([]);
             }
             array_push(&mut project, "adoptions", adoption.clone())?;
-            assessment::effective_design_system(cwd, &project)?;
+            assessment::effective_design_system(cwd, &store, &project)?;
             adoption
         }
         _ => return Err(format!("Unknown compose command: {command}")),
     };
-    result["revision"] = json!(state::save(cwd, &project)?);
+    result["revision"] = json!(store.save(&project)?);
     Ok(result)
 }
 
-fn source(cwd: &Path, project: &mut Value, input: &Value) -> Result<Value> {
+fn source(cwd: &Path, store: &state::Store, project: &mut Value, input: &Value) -> Result<Value> {
     if input["op"] == "propose" {
         let key = required(input, "sourceId")?;
         let source = project["sources"].get(key).ok_or("Unknown sourceId")?;
-        let run = state::read(
-            &state::root(cwd)
-                .join("runs")
-                .join(format!("{}.json", state::id(required(source, "run")?)?)),
-        )?;
+        let run = store
+            .get("runs", state::id(required(source, "run")?)?)?
+            .ok_or("Unknown extraction run")?;
         if run["outputHash"] != state::digest(&run["output"]) {
             return Err("Corrupt extraction run".into());
         }
@@ -275,7 +270,7 @@ fn source(cwd: &Path, project: &mut Value, input: &Value) -> Result<Value> {
             }
         }
         required(input, "actor")?;
-        let draft = catalog::load_draft(cwd, required(input, "draftId")?)?;
+        let draft = catalog::load_draft(store, required(input, "draftId")?)?;
         if !draft["entries"]
             .as_array()
             .ok_or("Invalid draft entries; validate this draft first")?

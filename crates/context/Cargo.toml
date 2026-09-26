@@ -48,3 +48,14 @@ xberg = { version = "1.2.9", default-features = false, features = ["pdf", "pdf-n
 # (blocking `ureq`), so a verb calls it through a minimal current-thread
 # runtime rather than adopting async throughout.
 tokio = { version = "1", default-features = false, features = ["rt"] }
+
+# compose's storage backend (crates/context/src/compose/state.rs). Pure Rust
+# (no bundled C sqlite3), matching docs/ENGINE.md's "builds offline from
+# source" line more cleanly than a C-library binding would. Spiked against
+# the real catalog_db/schema.sql + migrations 2-7 and a copy of the real
+# 158 MB catalog.sqlite before adopting -- see xberg-diagnosis.md's sibling
+# turso spike notes in the plan. The one confirmed gap is the sqlite-vec
+# `vec0` virtual table (irrelevant to compose's own state, which has no
+# vectors); everything else the schema needs (triggers, CHECK(json_valid),
+# DEFERRABLE FKs, partial indexes, PRAGMA user_version) works.
+turso = "0.8.0-pre.13"

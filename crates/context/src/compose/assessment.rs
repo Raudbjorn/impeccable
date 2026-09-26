@@ -75,7 +75,8 @@ pub fn active_adoption(project: &Value, adoption: &Value) -> bool {
         })
 }
 pub fn verify(cwd: &Path, deep: bool) -> Result<Value> {
-    let (revision, project) = state::load(cwd)?;
+    let store = state::Store::open(cwd)?;
+    let (revision, project) = store.load()?;
     let mut findings = vec![];
     for (key, source) in project["sources"].as_object().ok_or("Invalid sources")? {
         if let Some(path) = source["path"].as_str() {
@@ -86,11 +87,9 @@ pub fn verify(cwd: &Path, deep: bool) -> Result<Value> {
             }
         }
         if let Some(run) = source["run"].as_str() {
-            let path = state::root(cwd)
-                .join("runs")
-                .join(format!("{}.json", state::id(run)?));
+            let cached = store.get("runs", state::id(run)?)?;
             if !deep {
-                if !path.is_file()
+                if cached.is_none()
                     || source["runWorkerRevision"] != super::worker::extract_revision()
                 {
                     findings
@@ -98,7 +97,7 @@ pub fn verify(cwd: &Path, deep: bool) -> Result<Value> {
                 }
                 continue;
             }
-            match state::read(&path) {
+            match cached.ok_or_else(|| "missing".to_string()) {
                 Ok(value)
                     if value["schemaVersion"] == 1
                         && value["workerRevision"] == super::worker::extract_revision()
@@ -133,7 +132,7 @@ pub fn verify(cwd: &Path, deep: bool) -> Result<Value> {
             .ok_or("Invalid drafts")?
             .keys()
         {
-            if let Err(error) = super::catalog::load_draft(cwd, key) {
+            if let Err(error) = super::catalog::load_draft(&store, key) {
                 findings.push(json!({"id":"compose-draft-corrupt","draftId":key,"error":error}));
             }
         }
@@ -157,7 +156,7 @@ pub fn verify(cwd: &Path, deep: bool) -> Result<Value> {
 }
 pub fn drift(cwd: &str, deep: bool) -> Vec<crate::staleness::Finding> {
     let root = Path::new(cwd);
-    if !state::root(root).join("current.json").exists() {
+    if !state::Store::db_path(root).exists() {
         return vec![];
     }
     let report = verify(root, deep)
@@ -165,7 +164,8 @@ pub fn drift(cwd: &str, deep: bool) -> Vec<crate::staleness::Finding> {
     report["findings"].as_array().into_iter().flatten().map(|f| crate::staleness::finding(f["id"].as_str().unwrap_or("compose-drift"),"Compose",Some(state::root(root).to_string_lossy().into()),"mention",f.to_string(),"Run impeccable compose verify with {\"deep\":true}; register changed sources and review new drafts explicitly.".into())).collect()
 }
 pub fn assess(cwd: &Path, input: &Value) -> Result<Value> {
-    let (_, project) = state::load(cwd)?;
+    let store = state::Store::open(cwd)?;
+    let (_, project) = store.load()?;
     let target = required(input, "target")?;
     let observation = required(input, "observation")?;
     if ![
@@ -189,7 +189,7 @@ pub fn assess(cwd: &Path, input: &Value) -> Result<Value> {
         let path = cwd.join(target);
         let bytes = state::bytes(&path)?;
         let content = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
-        let ds = effective_design_system(cwd, &project)?;
+        let ds = effective_design_system(cwd, &store, &project)?;
         let found = if observation == "static-dom" {
             use impeccable_detect::engines::HtmlEngine;
             impeccable_html::StaticHtmlEngine {
@@ -293,12 +293,13 @@ pub fn assess(cwd: &Path, input: &Value) -> Result<Value> {
     };
     let result = json!({"schemaVersion":1,"target":target,"observation":observation,"projectRevision":state::digest(&project),"artifacts":hashes,"findings":annotated,"warnings":warnings,"comparison":comparison,"evidence":evidence(&project,None),"note":"Findings retain their detector verdict; composition exceptions do not establish accessibility compliance."});
     let _lock = state::Lock::acquire(cwd)?;
-    let id = state::retain(&state::root(cwd).join("assessments"), &result)?;
+    let id = store.retain("assessments", &result)?;
     Ok(json!({"assessmentId":id,"report":result}))
 }
 
 pub fn effective_design_system(
     cwd: &Path,
+    store: &state::Store,
     project: &Value,
 ) -> Result<Option<impeccable_detect::design_system::DesignSystem>> {
     use impeccable_detect::design_system as ds;
@@ -319,7 +320,7 @@ pub fn effective_design_system(
         .filter(|a| active_adoption(project, a))
     {
         let key = required(adoption, "draftId")?;
-        let draft = super::catalog::load_draft(cwd, key)?;
+        let draft = super::catalog::load_draft(store, key)?;
         let md = super::export::design_markdown(&draft, key)?;
         let adopted = ds::parse_frontmatter(&md).ok_or("Invalid adopted design tokens")?;
         for group in ["colors", "typography", "rounded", "spacing", "components"] {

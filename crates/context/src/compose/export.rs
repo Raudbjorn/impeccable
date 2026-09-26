@@ -6,14 +6,14 @@ use super::{
 use serde_json::{json, Value};
 use std::{fs, path::Path};
 
-pub fn run(cwd: &Path, project: &Value, input: &Value) -> Result<Value> {
+pub fn run(cwd: &Path, store: &state::Store, project: &Value, input: &Value) -> Result<Value> {
     let key = required(input, "draftId")?;
     let policy = input["approvalPolicy"].as_str().unwrap_or("human");
     super::selection::policy(policy)?;
     if !catalog::approved(project, key, policy) {
         return Err("Export requires an eligible reviewed draft".into());
     }
-    let draft = catalog::load_draft(cwd, key)?;
+    let draft = catalog::load_draft(store, key)?;
     let errors = catalog::validate(&draft, project);
     if !errors.is_empty() {
         return Err(format!("Invalid export draft: {}", errors.join("; ")));
