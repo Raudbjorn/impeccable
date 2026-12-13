@@ -384,10 +384,10 @@ function applyDetectorConfigSource(config, raw) {
 
 function applyConfigSource(config, raw) {
   if (!raw || typeof raw !== 'object') return config;
-  if (Object.prototype.hasOwnProperty.call(raw, 'enabled')) {
+  if (Object.hasOwn(raw, 'enabled')) {
     config.enabled = raw.enabled === false ? false : true;
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'quiet')) {
+  if (Object.hasOwn(raw, 'quiet')) {
     config.quiet = raw.quiet === true;
   }
   if (raw.perEditRules === 'all' || raw.perEditRules === 'immediate') {
@@ -1109,7 +1109,7 @@ function clampGroupedToBudget(header, lines, footer, maxChars) {
   ].join('\n');
 
   for (const footerText of footerFallbacks(footer)) {
-    let working = lines.slice();
+    const working = lines.slice();
     let omitted = false;
     let assembled = assemble(working, omitted, footerText);
     while (assembled.length > maxChars && working.length > 1) {
@@ -1134,7 +1134,7 @@ function clampToBudget(header, lines, more, footer, maxChars) {
 
   let lastMore = more;
   for (const footerText of footerFallbacks(footer)) {
-    let working = lines.slice();
+    const working = lines.slice();
     let moreText = more;
     let assembled = assemble(working, moreText, footerText);
     while (assembled.length > maxChars && working.length > 1) {
