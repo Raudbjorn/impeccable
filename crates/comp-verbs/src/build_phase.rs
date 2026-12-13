@@ -103,6 +103,75 @@ fn save_state(io: &Io, state: &Value) {
     let _ = std::fs::write(p, util::json_pretty(state));
 }
 
+/// A comp-led build round left open: a direction was chosen but the gates
+/// that must close before page code is written never did. JS: compRoundOpen.
+pub struct CompRoundOpen {
+    pub reason: String,
+}
+
+/// JS: readBuildPath(cwd) -- like [`read_build_path`], but takes a plain root
+/// path instead of an [`Io`] so callers outside this crate's own CLI (context's
+/// boot directive, detect's post-scan nag) can check an arbitrary project or
+/// repo root, not just the process cwd.
+fn read_build_path_at(root: &str) -> Option<String> {
+    let mut value = None;
+    for name in ["config.json", "config.local.json"] {
+        let p = Path::new(root).join(".impeccable").join(name);
+        if let Ok(raw) = std::fs::read_to_string(&p) {
+            if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+                match v.get("buildPath").and_then(Value::as_str) {
+                    Some("comp") => value = Some("comp".to_string()),
+                    Some("code") => value = Some("code".to_string()),
+                    _ => {}
+                }
+            }
+        }
+    }
+    value
+}
+
+/// JS: compRoundOpen(cwd). Null when the build path is code-led (no round
+/// owed) or nothing is pending; otherwise names why: a direction was rolled
+/// but `build-phase start` never ran, the comps phase never closed, or the
+/// hero gate hasn't passed yet.
+pub fn comp_round_open(root: &str) -> Option<CompRoundOpen> {
+    if read_build_path_at(root).as_deref() == Some("code") {
+        return None;
+    }
+    let pending = Path::new(root).join(BUILD_DIR).join("pending.json");
+    let state_path = Path::new(root).join(BUILD_DIR).join("state.json");
+    if pending.exists() && !state_path.exists() {
+        return Some(CompRoundOpen {
+            reason: "a direction was chosen (concept-seed rolled) but build-phase start never ran".to_string(),
+        });
+    }
+    let Ok(raw) = std::fs::read_to_string(&state_path) else {
+        return None;
+    };
+    let Ok(st) = serde_json::from_str::<Value>(&raw) else {
+        return None;
+    };
+    let phase = st.get("phase").and_then(Value::as_str)?;
+    let idx = PHASES.iter().position(|p| *p == phase)?;
+    let hero_idx = PHASES.iter().position(|p| *p == "hero")?;
+    if idx > hero_idx {
+        return None;
+    }
+    let comps_status = st
+        .get("phases")
+        .and_then(|p| p.get("comps"))
+        .and_then(|c| c.get("status"))
+        .and_then(Value::as_str);
+    if comps_status != Some("skipped") && comps_status != Some("closed") {
+        return Some(CompRoundOpen {
+            reason: format!("build-phase is at {phase}; the comps phase never closed"),
+        });
+    }
+    Some(CompRoundOpen {
+        reason: format!("build-phase is at {phase}; the hero gate has not passed"),
+    })
+}
+
 fn new_state(comp: Option<&str>, breakpoint: Option<&str>, artifact: Option<&str>, direction: Option<&str>) -> Value {
     let first = if comp.is_some() { "spec" } else { "comps" };
     let mut phases = Map::new();

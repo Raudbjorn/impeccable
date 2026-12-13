@@ -49,7 +49,18 @@ fn run(args: &[String], io: &mut Io) -> i32 {
             io.out(&format!("impeccable-engine {VERSION}\n"));
             0
         }
-        "detect" => impeccable_detect::run_detect(rest, io, &engines()),
+        "detect" => {
+            // JS: detect.mjs's own compRoundOpen check, run before the scan so
+            // the nag lands on stderr and --json's stdout stays parseable.
+            let cwd = io.cwd.to_string_lossy().into_owned();
+            if let Some(open) = impeccable_comp_verbs::build_phase::comp_round_open(&cwd) {
+                io.err(&format!(
+                    "COMP_ROUND_OPEN: {}. A detector pass is not a finish: run `impeccable build-phase status` and follow its NEXT line before treating this page as built.\n",
+                    open.reason
+                ));
+            }
+            impeccable_detect::run_detect(rest, io, &engines())
+        }
         "ignores" | "ignore" => impeccable_detect::run_ignores(rest, io),
         "skills" => impeccable_skills::run(rest, io),
         "help" | "install" | "link" | "update" | "check" => impeccable_skills::run(args, io),

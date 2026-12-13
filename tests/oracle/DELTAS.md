@@ -186,3 +186,63 @@ file are unchanged.
   `doctor-order-boot-and-deep`, `doctor-legacy-json`, `doctor-legacy-fix`,
   `doctor-legacy-fix-json`, `doctor-legacy-fix-twice`,
   `doctor-legacy-fix-no-overwrite`, `doctor-config-local-and-shared`.
+
+## Recorded 2026-09-07: source-lock exclusion is now an OS advisory lock, not a pid check
+
+`crates/live/src/source_lock.rs` had a real TOCTOU race: `clear_stale_lock`
+read a lock file, decided its recorded pid was dead, then unlinked the path
+unconditionally. Two racing callers could read the same dead-owner record;
+whichever won `create_new` first held a *live* lock, but the loser's unlink
+(still keyed off its earlier, now-stale read) could delete that live lock by
+path regardless, and both callers would then proceed into the critical
+section at once. Exclusion is now `std::fs::File::try_lock`/`unlock`
+(stable since Rust 1.89; `flock` on Unix, `LockFileEx` on Windows) held on
+the lock file's fd for the duration of the critical section. An advisory
+lock is arbitrated atomically by the kernel and releases automatically when
+the holder's process dies or closes the fd, so there is no separate
+"is the owner dead" check left to get wrong. Correctness is pinned by two new
+Rust-level tests in `crates/live/src/source_lock.rs` that race real threads
+for the same lock file (`concurrent_callers_never_overlap_even_with_a_dead_owner_seed`,
+`contention_past_wait_ms_returns_source_locked`), not by this oracle suite —
+see below for why the oracle can no longer exercise this property directly.
+
+Two consequences, one cosmetic and one semantic:
+
+- **The lock file is no longer deleted after use.** Deleting a file while a
+  concurrent waiter might still hold an fd open on the pre-delete inode is
+  itself unsafe with flock semantics (a straggler on the old inode and a
+  fresh opener on a newly-created inode at the same path can then hold the
+  lock simultaneously), so the file now persists as a permanent,
+  content-only-for-humans marker, like most flock-guarded lockfiles do. Its
+  name (`sha256(absolute source path).slice(0, 24)`) is stable per machine
+  but the oracle stages every case into a fresh random temp directory, so the
+  name differs on every run; `tests/oracle/lib.mjs`'s `snapshotFiles` now
+  skips `.impeccable/live/locks/` entirely (it was already excluded by hand
+  from the one case that pre-stages a lock, `live-accept-source-locked`, for
+  the same reason — the exclusion is now unconditional so no future case has
+  to remember it). No golden needed re-recording for this half; the goldens
+  already didn't expect the file, and now the harness agrees.
+- **A leftover lock file no longer blocks a fresh accept unless something is
+  actually still holding the OS lock.** `live-accept-source-locked`'s setup
+  stages a lock file stamped `pid: process.pid` (the *oracle runner's own*
+  pid) specifically because that pid is guaranteed reachable, which is how
+  the old pid-liveness check could be tricked into treating it as "still
+  held" without a real second process. That trick has no effect on an
+  advisory lock: nothing is flocking the file, so the accept now succeeds
+  (`{"handled":true,...}`) instead of returning `source_locked`. This is not
+  a loss of the property being tested so much as a change in what's provable
+  black-box: a real crash-recovery scenario (a stale lock file with no live
+  holder) now behaves correctly by construction rather than by successfully
+  guessing that a recorded pid is dead — and a pid getting reused by an
+  unrelated process after a crash, which would have made the *old* check
+  wrongly report "still held" forever, can no longer happen at all. Real
+  contention is exercised at the Rust level instead (see above), because
+  simulating an actual held `flock` from a black-box CLI-invocation test
+  would require a second concurrently-running process, which this harness's
+  one-step-per-case model doesn't support.
+
+- `live-accept-source-locked`: reports success instead of `source_locked`;
+  see above for why. `live-accept-stale-lock-dead-pid` already expected
+  success for a dead-pid lock and needed no change — it happens to assert
+  the same outcome the new mechanism now gives for any leftover lock file,
+  live-looking pid or not.

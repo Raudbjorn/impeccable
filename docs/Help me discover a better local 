@@ -1,0 +1,547 @@
+Help me discover a better local model to resolve problems/confirm hypthosesis of the following text. Current one being used is gpt-oss-20b-Q4_K_M.gguf and I need suggestions for models that might run better on my intel Arc A770 under llama.cpp-openvino:
+“The next step after H0” — committed research artifact
+
+
+ Frame Lock
+
+ Executive answer. The next step after H0 is to ship the forensic core alone: make @mrgr/core@0.1.0 a release candidate by landing the current post-H0 branch, correcting the package-level mrgr-db/1 → mrgr-db/2 documentation drift, and regenerating the clean-clone M0 closure evidence against the resulting release
+ commit. Do not rerun H0, reopen WP8, or begin an agent adapter by default. H0’s null is non-diagnostic about evidence utility because its grader made the acceptance gate unsatisfiable, but it still fired the project’s preregistered product STOP rule; the honest product is the already-built evidence/provenance tool,
+ not an adjudicator. [S3] [S4] [S5] [S14] [S15] [S17]
+
+ ### Question
+
+ Given the live mrgr repository after H0, its invalid and retracted runs, the reviewed 2026-08-30 null, the stronger-model 2026-08-31 corroboration, the structural grader ceiling, and work landed after older plans were written, what single concrete deliverable should the project pursue next without rebuilding
+ existing work or smuggling the retired agent product back in?
+
+ ### Investigation frame
+
+ - Investigation date: 2026-09-01.
+ - Workspace revision: 185bc9219e1f181b49d9f7cb2b474c9b3f18e771, branch h0-significance-null, clean working tree; the branch is 3 commits ahead and 0 behind origin/main (9c82f4606882cb81124cad10e425034faa1becdc). [S1]
+ - Recent post-main commits: 462becd executes the acceptance gate, 18c004a propagates the null/retirement, and 185bc92 validates H0_REPEATS and extracts citations before truncation. [S1]
+ - Runtime/toolchain: Node v25.1.0; package engine >=22.5.0; pnpm 11.3.0; Git 2.55.0; lockfile TypeScript 5.9.3, tsx 4.23.12, Vitest 3.2.7, @types/node 22.20.1, and Zod 4.4.3. Node’s canonical documentation records node:sqlite as added in v22.5.0, so the declared floor has a direct mechanism rather than being
+   arbitrary. [S2] [S25]
+ - Package/schema: @mrgr/core version 0.1.0; live database constants are USER_VERSION=2 and SCHEMA_VERSION_STRING="mrgr-db/2". [S17]
+ - Current target-branch asset check: contrary to the 2026-08-30 canonical branch-scoping prose, origin/main now contains 14 packages/core/src/db files and 18 packages/core/tests/db files. That prose aged out after later merges and must not be used to schedule duplicate persistence work. [S30]
+
+ ### Operative H0 snapshot
+
+ The word “operative” needs two layers:
+
+ 1. Binding product decision: the 2026-08-30 run 2026-08-30T02-54-42-056Z is the reviewed-valid run on which the acceptance gate was executed. It used qwen2.5-coder-7b-instruct-q6_k, GGUF SHA-256 46291ddea1bfb608fe63d9a1907eea6918bda87a7626593edc4bf97c5fd73f9d, 30 triples, three repeats, and six arms. Its machine
+    validity was invalid because of three citation-format flags; the recorded human review treated those flags as formatting/structural-label cases and its significance verdict was null. [S5] [S6] [S28]
+ 2. Latest corroborating condition/current alias: evidence/h0/aggregate.json is byte-identical to aggregate-2026-08-31T00-20-20-074Z.json (SHA-256 946674e3f04ff6ebcaad3addecb634abe5a9214360e6096528bd00404fb00044). It used Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL, GGUF SHA-256
+    69cd7578d77dffc0b17e34bad9ef998d08ae0e20ccceef21bad4e7eb3d8c553b, and grammar SHA-256 afc193f86ddcf15ef364d07418e64409857804a906576bd7be737d8ae96683d0. It is a different model and a different sampling condition and must not be pooled with or silently substituted for the binding run. Its mechanical verdict is
+    invalid because one comma-joined citation pair is parsed as one ID, while its significance verdict remains null. [S7] [S8]
+
+ The frozen manifest (evidence/h0/corpus.json, SHA-256 35305a335f3b5a4331ba98eabdb1c8df1d14c0ac5a54eb058fd6115a1062d642) records 1,088 rows across jq, cli, and redis. A direct read-only parse at this HEAD found 1,050 unique triple_key values: jq 377/361 rows/unique, cli 521/501, redis 190/188, with 24 duplicated
+ keys and 38 excess duplicate rows. The three input file SHA-256 values are pinned in [S23]. The H0 sample is 10 triples from each repository, spanning C and Go; it is not a population estimate of long-lived forks. [S3] [S6] [S23]
+
+ ### Scope
+
+ In
+
+ - H0’s definition, runs, evidence quality, defects, significance result, grader ceiling, and surviving assets.
+ - Later work that invalidates old “next” claims, especially persistence landing on main, the post-H0 branch, and the stronger-model run.
+ - The next evidence, implementation, product, and publication moves as distinct forks.
+ - A single primary commitment, ranked alternatives, reject list, ceilings, falsifiers, and effort/risk ranges.
+
+ Out / parking lot
+
+ - Editing files, running builds/tests/formatters, executing an implementation plan, publishing to npm, or running a new model experiment.
+ - Designing M1b/M2b/M3/M4/Replay in detail.
+ - Claiming semantic correctness, historical conflict incidence, model-independent H0 behavior, or enforcement of an adjudicator.
+ - Recovering private fork objects or abandoned Round 5.1 artifacts during this research pass.
+
+ ### Success criteria
+
+ Research is sufficient if /plan can choose a deliverable without re-investigating: (1) which H0 result binds, (2) what it proves and cannot prove, (3) what already exists, (4) what is blocked, (5) why the primary recommendation wins, and (6) which cheap observation would reverse each major decision.
+
+ ### Implicit beliefs tested
+
+ The terse question appears to assume that H0 produced one clean answer, that “next” names one queue position, and that the canonical plan remains current. All three assumptions are false. H0 has separate validity and significance layers; “next” splits into evidence, implementation, product, and publication; and
+ direct Git inspection contradicts the canonical document’s now-stale claim that mrgr-db/2 is absent from main. [S4] [S8] [S21] [S30]
+
+ Phase 0.5 — Framing Pushback
+
+ “The next step after H0” conflates four decisions with different objective functions:
+
+ ┌───────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ Meaning of “next”             │ Honest candidate                                                                                                                            │ Binding fact                                                                                                                        │
+ ├───────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Next experiment/evidence step │ No default H0 action. If the human explicitly chooses to reopen WP8, repair the grader and experimental contract before another model call. │ The phase document says H0 is closed; a rerun on the unchanged grader cannot produce arm_only > 0. [S4] [S5]                        │
+ ├───────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Next implementation milestone │ Recover the missing Round 5.1 source before WP5, or pursue the public synthetic resurrection proof while private objects remain missing.    │ WP5 has nothing verifiable to port; WP6’s private refs are unreachable, but its public topology fixture is independent. [S18] [S19] │
+ ├───────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Next product step             │ Keep the product adjudicator-agnostic and ship only the evidence/provenance core.                                                           │ The null branch of the dependency graph explicitly retires the adapter and separate evidence-bundle package. [S14]                  │
+ ├───────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Next publication step         │ Regenerate the clean-clone M0 artifact at the release commit, correct package-doc drift, then cut the core release candidate.               │ Rights and license corrections are done; the durable artifact still describes ed928032…, not current code. [S15] [S16] [S22]        │
+ └───────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ Substantive pushback: fixing the grader is scientifically attractive, but it is not automatically “the next project step.” It reopens a product branch the preregistered STOP rule deliberately killed. Conversely, treating the null as evidence that outside-hunk evidence fails would be scientifically indefensible
+ because the grader made positive evidence impossible. The replacement framing is therefore: what deliverable preserves the STOP rule, captures value already built, and leaves a falsifiable route back to the unanswered scientific question?
+
+ Open question to the human: does this project-level reframe match your intent, or did “next” mean “the next experiment even if it reopens the retired WP8 branch”? The artifact commits to the project-level answer rather than waiting on that preference.
+
+ Phase 1 — Data Grounding
+
+ ### H0 definition and measured mechanism
+
+ H0 asked whether an adjudicator given evidence outside the conflict hunk—selected dependencies or a full bundle—makes better merge decisions than a hunk-only arm and, critically, than trivial baselines, at stated token/halt cost. The model emits only keep_ours, keep_theirs, compose, or halt; the grader compares the
+ chosen action with the developer’s committed resolution, which is observed output rather than semantic truth. [S3] [S5] [S13] [S32]
+
+ The paired unit is the triple: at least two of three repeats must grade correct. The two model/baseline outcomes are observed on the same triples, so McNemar’s correlated-proportions mechanism is appropriate; Fisher’s exact test is only an unpaired cross-check. The original McNemar paper is Quinn McNemar, “Note on
+ the sampling error of the difference between correlated proportions or percentages,” Psychometrika 12(2), 1947, pp. 153–157, DOI 10.1007/BF02295996. [S5] [S24]
+
+ ### H0 run and defect ledger
+
+ ┌─────────────────────┬──────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────┐
+ │ Snapshot            │ Observed status                                              │ Defects / corrections                                                                                                                          │ What survives                                                                      │
+ ├─────────────────────┼──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ 2026-08-27 first    │ Retracted/invalid.                                           │ Independent review found answer leakage, missing/relabeled preimages, base omission, non-independent temperature-zero repeats, and an          │ Historical failure corpus only; it cannot support an evidence-utility or adapter   │
+ │ run                 │                                                              │ unreachable kill condition. A separate provenance retraction records diff3 execution under a default-style baseline_id. [S11] [S12]            │ claim.                                                                             │
+ ├─────────────────────┼──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ 2026-08-29 redesign │ Invalid despite a non-binding positive aggregate label.      │ Broken one-argument Math.imul calls zeroed Mulberry32 and collapsed sampling to 30 jq + 0 cli; 33 records tripped fabricated-ID accounting.    │ Redesign code ideas, not the result.                                               │
+ │ run                 │                                                              │ The then-current run also compared model and baseline coverage on mismatched populations. These are historical defects later fixed, not        │                                                                                    │
+ │                     │                                                              │ hallucinations merely because current code no longer contains them. [S12]                                                                      │                                                                                    │
+ ├─────────────────────┼──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ 2026-08-30 binding  │ Machine invalid, human-reviewed VALID for the                │ Balanced 10/10/10 sample and fixed PRNG. Later audit found citation extraction occurred after 400-character truncation, making citation counts │ Binding product STOP outcome; raw records; corpus; resumable runner; no positive   │
+ │ run                 │ formatting-class flags; acceptance NULL.                     │ a lower bound; decisions and significance are unaffected. The grader ceiling remained. [S5] [S6] [S10] [S28]                                   │ evidence-utility claim.                                                            │
+ ├─────────────────────┼──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ 2026-08-31          │ Machine invalid; significance NULL. Human review identifies  │ Stronger coder model, grammar-constrained JSON, zero schema failures. Citation accounting is still a lower bound for this already-produced run │ Removes malformed JSON/weak-format compliance as an explanation for the earlier    │
+ │ corroborating run   │ the sole flag as a parser treatment of two real IDs inside   │ because 215 reasons were truncated before tags were extracted; current code fixes extraction order forward. [S7] [S8] [S10]                    │ null. It does not show model capability is irrelevant, because the same impossible │
+ │                     │ one bracket.                                                 │                                                                                                                                                │ grader still caps every model.                                                     │
+ └─────────────────────┴──────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────┘
+
+ ### The structural ceiling
+
+ isHistoricalMatch normalizes each string with s.replace(/\s+/g, ""), deleting line boundaries. The compose path then splits already-single-line strings on \n, so its “shared line with both sides” condition can succeed only through whole-string equality. The grader therefore reduces to:
+
+ - keep_ours correct iff the normalized developer resolution equals ours;
+ - keep_theirs correct iff it equals theirs;
+ - compose correct iff either equality holds;
+ - halt never correct.
+
+ Constant compose is the union of the two side baselines and is an upper bound on every allowed model decision. In the binding sample, 21 of 30 developer resolutions equal neither side and cannot be scored correct by any arm. Thus arm_only = 0 is arithmetic, not evidence. Confidence: high (direct source and result
+ artifact). Falsifier: one synthetic input under the current code where a model decision grades correct and constant compose grades wrong. The existing exhaustive test reports none. [S5] [S9]
+
+ ### Binding result
+
+ For 2026-08-30, the best baseline was compose at 9/30 triples. Hunk-only scored 7/30 (Δ −2, McNemar exact p = 0.50), selected 8/30 (Δ −1, p = 1.00), and full-bundle 4/30 (Δ −5, p = 0.0625); arm_only = 0 at triple and record units. The 2026-08-31 condition improved raw model correctness and eliminated schema errors,
+ but still yielded hunk-only 8/30, selected 8/30, full-bundle 9/30 against compose 9/30, again with no arm-only wins. [S5] [S7] [S8]
+
+ Observed fact: neither run clears the recorded gate. Inference: neither run estimates the causal utility of outside-hunk evidence because the scoring function excludes genuinely blended success. Recommendation: preserve the null as the product STOP decision but phrase the scientific result as unresolved by this
+ instrument, not “evidence does not help.” [S3] [S4] [S5]
+
+ ### Residual experimental-contract defects before any future H0 rerun
+
+ Even after fixing line preservation, a future H0 is not ready merely by changing one expression:
+
+ 1. The redesign requires a fourth, hand-coded heuristic baseline, but _baselines.ts produces only keep_ours, keep_theirs, and compose. [S13] [S29]
+ 2. The magnitude threshold remains a literal placeholder, “≥N more triples”; N is not pinned. [S13]
+ 3. The citation parser treats [source:a, source:b] as one ID, and produced records cannot recover tags discarded by earlier reason truncation. [S7] [S10]
+ 4. The 30-triple sample has limited resolution for small paired effects; p-values should not be mistaken for proof of equivalence. [S5] [S24]
+ 5. Developer output is a compatibility target, not semantic ground truth. [S32]
+
+ ### Existing assets and actual gaps
+
+ ┌─────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ Asset                                       │ Current state                                                                                                                                   │ Do not rebuild / actual gap                                                                                              │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ @mrgr/core                                  │ Implemented, package version 0.1.0, with CLI/library surfaces. [S3] [S17]                                                                       │ Do not create a second scanner or merge-base convention. Publication evidence is stale.                                  │
+ │ replay/localize/classify/materialize        │                                                                                                                                                 │                                                                                                                          │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ M1a evidence + persistence                  │ Per-region evidence bundles, sidecar transport, and mrgr-db/2 exist; DB source/tests are now on origin/main, contrary to the older phase text.  │ Do not schedule persistence again. Package README still says mrgr-db/1.                                                  │
+ │                                             │ [S3] [S17] [S30]                                                                                                                                │                                                                                                                          │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ H0 instrument                               │ 1,088 rows / 1,050 unique keys, fixed sampler, three-arm runner, three trivial baselines, paired aggregator, two current run conditions. [S7]   │ Grader, fourth baseline, magnitude threshold, and citation grammar remain unsuitable for a reopening run.                │
+ │                                             │ [S9] [S10] [S23]                                                                                                                                │                                                                                                                          │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ M0 publication rights                       │ Apache-2.0 attestation and external-process license wording are present. [S15] [S22]                                                            │ Clean-clone artifact still names ed928032…; npm namespace authorization is [UNVERIFIED].                                 │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ M2a                                         │ Only planning descriptions are present. [S18]                                                                                                   │ Round 5.1 source artifacts are missing; “port” is impossible until recovered or honestly re-created.                     │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Resurrection proof                          │ Not started; public synthetic topology is separable. [S19]                                                                                      │ Private reconstruction SHAs and intermediate tree are unreachable in this repo.                                          │
+ ├─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Merge-base census                           │ An old plan names pinned fork-5 refs and exact fixture totals; the root README’s “next” label dates to the initial 2026-08-27 commit, before H0 │ Historical durable memory says the three refs were unreachable; current external availability is [UNVERIFIED]. Do not    │
+ │                                             │ and later roadmap changes. [S20] [S30]                                                                                                          │ substitute another corpus silently.                                                                                      │
+ └─────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ ### Unknowns, unknown unknowns, and inversions
+
+ Concrete unknowns
+
+ - Internal: whether the post-H0 branch will land unchanged on main; whether a fresh release-commit M0 capture is clean; whether package-doc drift is limited to mrgr-db/1; whether the private resurrection objects or Round 5.1 sources can be recovered.
+ - External: whether the user controls the @mrgr npm scope; the registry currently returns 404 for @mrgr/core, but 404 does not prove publish authorization. [S31]
+ - Contested: whether scientific invalidity of H0’s grader should override the preregistered product STOP rule; whether publication or the reason-to-exist resurrection proof should take precedence.
+
+ What the question was not asking but should
+
+ 1. Is the goal to answer an evidence-utility research question or to ship a useful artifact?
+ 2. Does a release have a real consumer, or is publication itself the milestone?
+ 3. Can private resurrection provenance be recovered, or should only the public synthetic claim ship?
+ 4. Is the committed developer resolution an acceptable target for the next study?
+ 5. What minimum effect size would justify reopening an adapter, before observing another run?
+
+ Inversions
+
+ - H0 rerun is unnecessary if WP8 stays retired; it is wrong if the grader or gate contract is unchanged.
+ - Core publication is wrong if the release-commit clean-clone gate fails, the package tarball omits its promised binaries, or documentation still claims the wrong schema.
+ - M2a is impossible as a port while its source artifacts are absent.
+ - The private resurrection proof is impossible while its objects are unreachable; the public synthetic proof is not.
+ - The fork-5 census is not reproducible until the pinned refs are reachable and the old digest can be re-derived.
+
+ Phase 2 — Parallel Fan-out
+
+ Two independent branches ran concurrently against the pinned frame:
+
+ - Explore — NextAfterH0.H0CurrentCorpus: audited current code, H0 artifacts, tests, assets, and candidate gaps. Its strongest direct findings were the grader ceiling, current aggregate alias, corrected sampler, citation extraction fix, and phase closure. [S27]
+ - Librarian — NextAfterH0.H0HistorySources: recovered durable decisions and reversals from history plus canonical statistical provenance. It traced the invalid → redesigned-invalid → reviewed-valid/null sequence, the retired WP8 decision, and the earlier execution-order/census decisions. [S26] [S27]
+
+ ### Cross-reference, not concatenation
+
+ The branches disagreed in useful ways:
+
+ 1. Which run is operative. Explore called the 2026-08-31 aggregate the operative result and described it as superseding 2026-08-30. Direct review says the conditions differ and must not be pooled; the 2026-08-30 reviewed-valid run remains the binding product gate, while 2026-08-31 is a later corroborating
+    condition/current file alias. [S6] [S7]
+ 2. Historical defects versus current code. Explore called the 862-vs-30 denominator and hardcoded dependency-list defects “hallucinated” because current code no longer contains them. The 2026-08-29 review records both in the historical run and the redesign history shows they were fixed. Absence in current source
+    proves closure, not nonexistence. [S12]
+ 3. Model capability. Both agents summarized 2026-08-31 as eliminating adjudicator capability as an explanation. The current phase document is narrower: it eliminates malformed output/weak format compliance as the live explanation and “nothing more,” because the grader prevents any model from winning. [S4] [S7]
+ 4. R4 validity. The librarian called R4 “VALID + NULL.” The aggregate mechanically says invalid; the review attributes the flag to a parser bug and says significance is unaffected. This artifact preserves both layers rather than silently upgrading the machine verdict. [S7] [S8]
+ 5. Branch state. Durable planning said DB files were absent from main; direct current Git inspection found 14 source and 18 test files on origin/main. Later work supersedes the branch-scoping warning. [S21] [S30]
+
+ ### Durable-history decisions retained
+
+ - The product is an adjudicator-agnostic evidence/audit/provenance harness; it does not resolve conflicts or enforce a write boundary. [S3] [S26] [S32]
+ - A null H0 retires WP8 and the separate evidence-bundle package; bundle emission remains in core. [S14] [S26]
+ - The old execution order and root README’s census “next” marker predate the completed H0 and post-H0 merges. The later dependency graph’s taken branch is more specific: ship core alone, with M2a independent. [S14] [S20] [S30]
+ - Historical memory ID 1ab91333-a618-4455-a72e-96228a0dac06 records the earlier sequence “evidence smoke → docs → H0 redesign → census when fork-5 refs exist”; ID 7d36c01b-55d5-486d-8534-3896c0c57239 records the census blocked on unreachable refs; ID 3f34019d-5111-491d-accd-63408a9b9a05 records the M1a naming
+   collision between evidence bundles and the census. These are historical constraints, not substitutes for current files. [S26]
+
+ Phase 3 — Synthesis
+
+ ### Mechanisms, not slogans
+
+ 1. Why “ship core alone” follows H0 — high confidence. The project made the adapter contingent on evidence utility. The gate did not pass; its STOP branch explicitly removes WP8 and the separate bundle package while retaining core. This is portfolio control: preserve the independently useful asset and stop funding
+    the contingent surface. The mechanism does not require interpreting the null as scientific evidence against context; it requires only honoring the precommitted product branch. Falsifier: a recorded human decision superseding the STOP rule, or a corrected-grader rerun that clears the single reopen condition. [S4]
+    [S14]
+ 2. Why the release gate comes before new product surface — high confidence. Rights and code already exist, while the durable closure artifact is tied to an obsolete commit and the package README names schema v1 while source enforces v2. A release before re-attestation would publish a package whose evidence and
+    documentation describe different objects. Falsifier: a current-release-commit closure artifact and package docs already matching mrgr-db/2. They do not at this frame. [S15] [S16] [S17]
+ 3. Why H0 should not rerun unchanged — high confidence. The scorer makes the baseline an upper bound; another model can alter counts, halts, and JSON validity but cannot create an arm-only win. Falsifier: a current-code counterexample. [S5] [S9]
+ 4. Why WP5 is not the immediate default — high confidence. “Port” assumes a source. The canonical phase says the source artifacts are absent. Starting implementation without recovering them silently converts a port into a redesign. Falsifier: content-addressed recovery of the named adapter/preflight artifacts.
+    [S18]
+ 5. Why the resurrection proof remains the strongest technical alternative — high confidence. It tests the project’s stated reason to exist—detecting marker-free resurrected deletions—and its public synthetic half does not depend on private SHAs. Falsifier: evidence that the synthetic topology cannot reproduce the
+    finals-only false-negative, or that the product no longer claims resurrection auditing. [S3] [S19]
+
+ ### Disagreements in the wild
+
+ - Honor the STOP rule vs repair the experiment. The strongest STOP case: rerunning after a null to seek the predicted positive result is outcome-shopping, and the adapter has no independent product justification. The strongest repair case: the gate was unsatisfiable, so treating it as phase closure rewards a broken
+   instrument; the scientific question remains open and the existing runner makes a corrected discriminant cheap. The deciding constraint is product intent: publication of the forensic core favors STOP; a deliberate return to agent adjudication requires repair. [S4] [S5] [S13]
+ - McNemar vs Fisher. The redesign text asks for paired binary vectors but also names Fisher exact. The run chose McNemar exact as binding because the same triples are paired, with Fisher as an unpaired cross-check. This is a real contract contradiction, not two interchangeable labels. [S5] [S13] [S24]
+ - Machine invalid vs reviewed valid. The strict any-flag rule says any unexposed source tag invalidates a run; human review says the observed flags were tag grammar/formatting rather than invented evidence. The deciding constraint is whether validity is a code-enforced protocol property or a reviewed semantic
+   property. Both must remain visible. [S6] [S7] [S8] [S28]
+ - Roadmap sources. The initial README says census “next”; the canonical 2026-08-30 answer says WP5/WP6; direct post-H0 dependency logic says ship core alone and current blockers prevent an immediate private WP5/WP6 completion. The deciding constraint is recency plus direct asset availability, not document title.
+   [S3] [S14] [S18] [S19] [S30]
+
+ ### Decision table
+
+ ┌──────────────────────────────┬───────────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────┬─────────────────────────────┬────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────┐
+ │ Scenario / deciding          │ Core-only release candidate                                       │ Fix grader + rerun H0                                                 │ M2a recovery/port           │ Resurrection proof                                 │ Fork-5 census                                              │
+ │ constraint                   │                                                                   │                                                                       │                             │                                                    │                                                            │
+ ├──────────────────────────────┼───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────┤
+ │ Capture value already built  │ Best: package exists; rights done; one stale evidence gate and    │ Adds no user-facing value unless WP8 is desired.                      │ New surface; source         │ New proof, not a consumable surface.               │ Evidence output, not release.                              │
+ │                              │ one doc mismatch remain. [S15] [S17]                              │                                                                       │ missing. [S18]              │                                                    │                                                            │
+ ├──────────────────────────────┼───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────┤
+ │ Answer evidence-utility      │ Does not answer it; states ceiling honestly.                      │ Only candidate, but only after scorer, baseline, threshold, and       │ Irrelevant.                 │ Irrelevant.                                        │ Improves workload grounding, not adjudicator effect.       │
+ │ question                     │                                                                   │ citation contract repair. [S5] [S13] [S29]                            │                             │                                                    │                                                            │
+ ├──────────────────────────────┼───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────┤
+ │ Validate “reason to exist”   │ Carries current claims but no new proof.                          │ Weak relation.                                                        │ Produces residue            │ Best technical candidate; public half can proceed  │ Provides scale/denominators, not resurrection detection.   │
+ │                              │                                                                   │                                                                       │ prerequisite.               │ without private refs. [S19]                        │                                                            │
+ ├──────────────────────────────┼───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────┤
+ │ Lowest dependency risk       │ Best: no missing external source artifact; npm scope auth is the  │ Model/runtime available, but experimental contract incomplete.        │ Blocked on missing          │ Private blocked; public unblocked.                 │ Blocked on historical refs [UNVERIFIED current].           │
+ │                              │ only external unknown. [S31]                                      │                                                                       │ artifacts.                  │                                                    │                                                            │
+ ├──────────────────────────────┼───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────┤
+ │ Constraint that flips        │ Fresh closure or package smoke fails; no intended users; human    │ Human explicitly reopens WP8 and preregisters a satisfiable gate.     │ Named artifacts recovered   │ User prioritizes headline proof; public fixture    │ Pinned refs become reachable and census output is the      │
+ │ recommendation               │ prioritizes thesis proof over release.                            │                                                                       │ with hashes.                │ can be bounded honestly.                           │ desired next evidence artifact.                            │
+ └──────────────────────────────┴───────────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────┴─────────────────────────────┴────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────┘
+
+ ### Canonical sources
+
+ - McNemar’s test: Quinn McNemar, 1947, Psychometrika 12(2), “Note on the sampling error of the difference between correlated proportions or percentages,” DOI 10.1007/BF02295996. [S24]
+ - Node SQLite version floor: Node.js project, node:sqlite API documentation, current page read 2026-09-01; module and DatabaseSync marked “Added in: v22.5.0.” [S25]
+ - Project-specific techniques: the H0 evidence-bundle discriminator, any-flag citation invalidation, developer-resolution compatibility grader, resurrection audit, and mrgr-db/2 are repository-defined techniques at this revision, not established external terms. Their canonical sources are the code/docs in [S5],
+   [S9], [S10], [S17], [S19], and [S28].
+
+ ### Testable hypotheses
+
+ 1. Hypothesis: the core can be released without new functionality. Test: regenerate the existing closure evidence on the eventual release commit and exercise the packed CLI artifact. Predicted outcome: the same carried-file, type/build/test, and structured-error contracts close; failure is a NO-GO, not a
+    documentation exception. [S15] [S16]
+ 2. Hypothesis: line-preserving grading makes H0 falsifiable. Test: under a candidate scorer, use a synthetic blended resolution containing substantive lines from both sides and verify a model compose decision can be correct while constant-side composition is not. Predicted outcome: at least one arm_only
+    counterexample exists; zero means the ceiling persists. [S5] [S9]
+ 3. Hypothesis: a corrected H0 contract is more than a one-line scorer patch. Test: statically enumerate implemented baselines and pinned magnitude/citation rules. Predicted outcome: the fourth heuristic and N remain absent until deliberately specified. [S13] [S29]
+ 4. Hypothesis: the public resurrection topology detects a finals-only blind spot. Test: construct the bounded synthetic topology named by the phase and compare reconstruction-derived candidates with a finals-only audit. Predicted outcome: reconstruction finds the planted resurrection; finals-only inspection finds
+    none. [S19]
+ 5. Hypothesis: the old fork-5 census is reproducible rather than a copied number. Test: once refs are recovered, re-derive all six set counts and the both_paths digest under Git 2.55.0 and --no-renames. Predicted outcome: 9954/8281/3382/14853/6572/4899 and digest b782630d… match; any mismatch reopens provenance.
+    [S20]
+ 6. Hypothesis: the npm publication blocker is authorization, not name collision. Test: authenticated scope access plus registry metadata check. Predicted outcome: registry remains absent and authorized publication is allowed; 404 alone is insufficient evidence. [S31]
+
+ ### Failure modes for the primary recommendation
+
+ ┌──────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ Failure mode                                                             │ Detection / evidence signal                                                                                            │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Closure artifact attests the wrong commit or dirty tree                  │ Artifact commit/tree differs from release commit; clean-clone capture refuses or outputs different hashes. [S15] [S16] │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Package docs and schema disagree                                         │ packages/core/README.md says mrgr-db/1 while open.ts says /2; release review blocks until equal. [S17]                 │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Tarball omits dist, bins, NOTICE, or license                             │ Package-content inspection and one packed CLI smoke; promised files/bin entries are explicit in package.json. [S17]    │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Node floor is nominal but not behavioral                                 │ Exercise the package on Node 22.5; local Node 25.1 evidence does not prove the floor. [S2] [S25]                       │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Release prose implies adjudication, semantic correctness, or enforcement │ Capability-boundary review against root README and ADR 00. [S3] [S32]                                                  │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Post-H0 branch is not the actual release base                            │ Release HEAD lacks commits 462becd, 18c004a, or 185bc92; re-pin before evidence capture. [S1]                          │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Namespace cannot be published by this account                            │ Authenticated npm scope check; current unauthenticated registry 404 is [UNVERIFIED] authorization. [S31]               │
+ ├──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Product has no users despite being publishable                           │ No successful external smoke or adoption signal; this affects product priority, not artifact integrity. [UNVERIFIED]   │
+ └──────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ ### Adjacent / cross-domain leads
+
+ - Reproducible-build attestation analogy: the M0 artifact binds claims to a commit and environment. Disanalogy: it is one clean-clone execution, not bit-for-bit multi-builder reproducibility; do not market it as supply-chain proof.
+ - Clinical stopping-rule analogy: honoring the null branch prevents outcome-shopping. Disanalogy: H0’s primary endpoint was structurally unsatisfiable, so statistical trial finality does not establish scientific futility; it only supports the precommitted product decision.
+ - Safety-case analogy: core records evidence, omissions, and provenance without enforcing behavior. Disanalogy: a safety case normally binds an acceptance authority; mrgr explicitly has no exclusive write boundary, so it is auditability, not control. [S3] [S32]
+
+ Phase 4 — Adversarial Self-Attack
+
+ ### Steelman the rejected default: fix H0 now
+
+ The strongest attack on the primary recommendation is that publishing the core turns away from the only unresolved causal question. The grader defect is localized, the runner/corpus/model infrastructure already exists, the stronger GPU run took about 16 minutes, and a corrected scorer could finally make arm_only >
+ 0 possible. Calling H0 “done” after an impossible gate risks institutionalizing a false negative. [S5] [S7] [S9]
+
+ That argument is technically strong and product-weak. A scorer patch alone is not a valid rerun: the heuristic baseline is missing, N is unspecified, citation grammar is lossy, and developer output remains a limited target. More importantly, the agent adapter has no independent green light. The corrected experiment
+ should be funded only if the human explicitly wants to reconsider WP8, not because a broken study exerts sunk-cost gravity. [S13] [S29]
+
+ ### Three concrete scenarios where the primary recommendation breaks
+
+ 1. Release evidence fails: a clean clone of the release commit fails a carried-file, test, build, or CLI contract. Then “ship core” is NO-GO until the failure is understood; H0 does not waive release integrity. [S15]
+ 2. The package surface is materially inconsistent: mrgr-db/2 persistence or current binaries cannot be described without larger API/compatibility changes. Then the honest deliverable is a corrected release candidate, not immediate publication. [S17]
+ 3. The user’s actual goal is a paper on evidence utility: a core release does not answer that question. Then the recommendation flips to a repaired, preregistered H0 successor, with WP8 still closed until it passes.
+
+ ### Citation re-audit
+
+ - Re-read the scorer source and significance artifact: the ceiling claim is direct, not inferred. [S5] [S9]
+ - Re-read both 2026-08-30 and 2026-08-31 reviews: the conditions differ; R4 does not replace R3 and does not establish capability independence. [S6] [S7]
+ - Re-read current Git state: DB files are now on origin/main; canonical branch-scoping prose is stale. [S30]
+ - Re-read M0 evidence and publication disposition: rights are done; clean-clone evidence is stale. [S15] [S16] [S22]
+ - Re-read baseline requirements and implementation: the fourth heuristic baseline is genuinely absent. [S13] [S29]
+ - Verified the named McNemar primary paper exists at the DOI and matches author/year/venue. [S24]
+
+ ### Convergence and second inversion
+
+ The first-pass obvious answer was “fix the grader.” Inversion asked what becomes unnecessary if the adapter is retired: the entire H0 rerun. The second obvious answer was “follow the canonical WP5/WP6 queue.” Inversion asked whether their dependencies exist: WP5’s source and WP6’s private objects do not. The
+ remaining low-dependency value is the core release already selected by the null branch. [S14] [S18] [S19]
+
+ ### Scope closure
+
+ - H0 definition/status/evidence/defects: covered in Phase 1.
+ - Later work: stronger model, post-H0 branch, DB landing on main, citation fix, and doc drift covered.
+ - Candidate next steps/assets/dependencies: covered in Phase 3.
+ - Publication and product verdicts: committed below.
+ - No in-scope item was silently parked. The private-object and npm-authorization gaps are explicitly [UNVERIFIED].
+
+ ### Version-drift and disanalogy checks
+
+ No claim about the binding 2026-08-30 run is imported from the different-model/grammar 2026-08-31 condition. Current Node 25.1 observation is not treated as Node 22.5 behavioral proof. mrgr-db/2 source is treated as current despite stale /1 prose. Cross-domain analogies above name their failure boundaries.
+
+ ### What would falsify the synthesis
+
+ The primary recommendation is wrong if any of these occurs:
+
+ - the human explicitly prioritizes resolving evidence utility over shipping core;
+ - an existing current-commit closure artifact is found, eliminating the named publication deliverable;
+ - package/release smoke reveals nontrivial unfinished behavior;
+ - a superseding decision reopens WP8 independent of H0;
+ - the missing M2a artifacts or resurrection refs are recovered and the user values those gates above publication.
+
+ Phase 5 — Committed Recommendations
+
+ ### Primary commitment
+
+ - Fork: honor H0’s STOP branch or repair H0 immediately?
+ - Camps: (A) ship forensic core alone; (B) repair scorer and rerun; (C) ignore H0 and continue the old full-stack roadmap.
+ - Each commitment forces: A forces strict capability language, current-commit release evidence, and no adapter. B forces a new preregistered experimental contract and implicitly reopens the product question. C discards the recorded STOP rule and invites ungrounded adapter/mechanism work.
+ - Recommendation: A — deliver a release-ready @mrgr/core@0.1.0 forensic-core package, gated by a fresh clean-clone M0 artifact at the actual release commit. Correct the package’s /1→/2 schema prose as release integrity, not feature work. Do not rerun H0 or build WP8. What changes my mind: an explicit human decision
+   to make evidence-utility research—not publication—the next milestone, followed by a satisfiable preregistration; or a failed release gate showing core is not actually ready. [S14] [S15] [S17]
+
+ ### Ranked alternatives
+
+ 1. Public resurrection proof plus provenance recovery — best technical alternative. It tests the project’s stated reason to exist and its public half is not blocked by private SHAs. Rank below release because it is new implementation and the private headline claim remains blocked. Documented effort: 4–7 days,
+    dominant risk finals-only/vacuous auditing. [S19] [S33]
+ 2. Recover Round 5.1 artifacts, then decide WP5 — do not “port” prose. Recovery is the deliverable; only content-addressed source turns WP5 back into a port. Documented implementation range after recovery: 5–10 days, dominant risks adapter equivalence and binary/status attribution. [S18] [S33]
+ 3. Recover pinned fork-5 refs and run the merge-base census — useful evidence/denominator step, and it reuses the existing merge-base seam. Rank third because the “next” label is old and the required refs were historically unreachable. Effort after recovery: 1–3 days [INFERENCE, low confidence]; dominant risk
+    silently substituting a different corpus or rename policy. [S20] [S26] [S30]
+ 4. Repair and rerun H0 — scientifically necessary only if the human reopens the adapter question. Before any model call, require a scorer counterexample, fourth baseline, fixed N, citation grammar, and explicit target-validity policy. Runtime evidence ranges from roughly 16 minutes on the 2026-08-31 GPU condition
+    to hours on the earlier CPU path; experiment-design effort is 2–5 days [INFERENCE, medium-low], dominated by validity rather than compute. [S7] [S13] [S29]
+
+ ### Explicit reject / skip list
+
+ - Reject: another run on the current grader; it cannot beat compose. [S5] [S9]
+ - Reject: an agent adapter, MCP/plugin surface, or separate @mrgr/evidence-bundle package now. WP8 is retired. [S4] [S14]
+ - Reject: interpreting null as “outside-hunk evidence does not work.” The instrument could not observe blended success. [S5]
+ - Reject: treating the 10.060 percentage-point wrong-count characterization as a pass; halt-on-everything beats all model arms on that measure. [S5]
+ - Reject: rebuilding mrgr-db/2; it is already on origin/main. [S17] [S30]
+ - Skip: M1b/M2b/M3/M4/Replay detail until M2a residue exists. [S14] [S33]
+ - Skip: private resurrection claims until the pinned objects are recovered; the synthetic public claim may proceed separately. [S19]
+ - Skip: copied/stale “next” labels when direct Git state or newer result artifacts disagree. [S20] [S30]
+
+ ### Capability ceiling
+
+ The recommended release may collect, replay, localize, classify, persist, and expose merge evidence with provenance. It may not claim to resolve conflicts, infer developer intent, prove semantic correctness, constrain an adjudicator, estimate historical conflict incidence, or generalize H0 across
+ models/languages/fork distributions. An adjudicator with another write path can bypass mrgr and submit a record afterward; no exclusive acceptance boundary exists. [S3] [S32]
+
+ ### Dependency/evidence sequence for de-risking
+
+ This is an evidence order, not an implementation plan:
+
+ 1. Preserve H0 as product-null / scientifically non-diagnostic and retain raw artifacts.
+ 2. Make the intended release commit the single frame; the current branch must either land or be explicitly excluded.
+ 3. Resolve evidence/package-description identity (mrgr-db/2, current binaries, current NOTICE).
+ 4. Regenerate the durable clean-clone artifact at that exact commit.
+ 5. Only after those gates, make the publication decision.
+ 6. Choose the next technical stream by recovered evidence: resurrection provenance first, M2a source second, census refs third; H0 only on explicit strategic reopening.
+
+ ### Milestone effort ranges and dominant risks
+
+ ┌─────────────────────────────────────────────────────────┬─────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────┐
+ │ Milestone                                               │ Range                           │ Evidence class                                                                                              │ Dominant risk                                                                │
+ ├─────────────────────────────────────────────────────────┼─────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Core release candidate + current-commit closure         │ 0.5–2 days                      │ [INFERENCE, medium] based on canonical “small/re-run only,” plus newly found package-doc drift. [S15] [S33] │ Clean-clone failure, wrong release frame, Node-floor gap, npm authorization. │
+ ├─────────────────────────────────────────────────────────┼─────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Public resurrection proof / private provenance recovery │ 4–7 days                        │ Canonical documented range. [S33]                                                                           │ Vacuous finals-only pass; unavailable private objects.                       │
+ ├─────────────────────────────────────────────────────────┼─────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ M2a recovery + port                                     │ 5–10 days after source recovery │ Canonical documented range. [S33]                                                                           │ No source to port; equivalence/status-layer errors.                          │
+ ├─────────────────────────────────────────────────────────┼─────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Fork-5 census after refs recovered                      │ 1–3 days                        │ [INFERENCE, low]                                                                                            │ Ref/provenance mismatch; denominator or rename-policy drift.                 │
+ ├─────────────────────────────────────────────────────────┼─────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Corrected H0 successor                                  │ 2–5 days design + run           │ [INFERENCE, medium-low]                                                                                     │ Fixing scorer but leaving gate, target, or citation validity unsound.        │
+ └─────────────────────────────────────────────────────────┴─────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────┘
+
+ ### Go / no-go falsifiers and cheapest validation
+
+ ┌────────────────────────────┬──────────────────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────┐
+ │ Uncertainty                │ Cheapest discriminant                                                    │ GO                                                                                              │ NO-GO                                                                        │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Core release integrity     │ Existing clean-clone capture against release commit                      │ All promised gates re-derive and artifact names the release commit                              │ Any gate fails or evidence names another commit. [S15]                       │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Package honesty            │ Compare package README/package metadata with open.ts and packed contents │ Schema /2, promised bins/files present                                                          │ /1 remains, bin/dist absent, or capability prose overclaims. [S17]           │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ WP8 reopen feasibility     │ Synthetic grader counterexample before model use                         │ At least one decision correct where constant compose is wrong; pass and kill branches reachable │ arm_only remains structurally zero. [S5] [S9]                                │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Corrected H0 validity      │ Static contract audit                                                    │ Fourth baseline, N, citation grammar, target policy pinned before run                           │ Any remains post-hoc or absent. [S13] [S29]                                  │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ M2a portability            │ Locate and hash named Round 5.1 artifacts                                │ Source bytes and preflight provenance recovered                                                 │ Only prose/session summaries exist. [S18]                                    │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Private resurrection proof │ Object reachability/provenance check                                     │ All five refs and intermediate tree recover from a named source                                 │ Any object remains unreachable; public claim only. [S19]                     │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ Census reproducibility     │ Reachability of three fork-5 refs, then digest-only dry derivation       │ Refs and digest match pinned contract                                                           │ Missing refs or changed counts without explained version/policy drift. [S20] │
+ ├────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+ │ npm publication            │ Authenticated scope-access check                                         │ User/account can publish @mrgr/core; registry remains nonconflicting                            │ Scope unavailable or package owned elsewhere. [S31]                          │
+ └────────────────────────────┴──────────────────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────┘
+
+ ### Tiered implementation strategies
+
+ - Cheap / lossy — do not ship: publish the current package using the stale ed928032… closure evidence and /1 README. Tempting because rights are done; fails because the attestation, schema prose, and package bytes describe different revisions. [S15] [S16] [S17]
+ - Default / workhorse: release the forensic core only after release-frame capture and package-doc alignment. This realizes value already present and obeys H0’s STOP branch.
+ - Expensive / escalation: repair the entire H0 validity contract and rerun only when an agent-adjudication product is again a deliberate objective. Trigger: explicit human reopening plus a synthetic scorer counterexample and preregistered effect threshold.
+
+ ### Publication verdict
+
+ Conditional GO. Rights, license wording, package identity, and core implementation exist. Publication is not honestly green at this frame because the durable M0 artifact describes ed928032…, the post-H0 branch is not yet origin/main, the package README says mrgr-db/1 while source enforces /2, Node 22.5 behavior has
+ not been observed in this run, and npm scope authorization is [UNVERIFIED]. These are bounded release gates, not reasons to build more architecture. [S1] [S15] [S16] [S17] [S22] [S25] [S31]
+
+ ### Usability / product verdict
+
+ GO as a pre-alpha expert forensic/evidence CLI and library; NO-GO as a semantic merge product or agent platform. The useful unit is replay/localization/classification/evidence/provenance with explicit omissions. No mechanism package, semantic oracle, ledger/oracle stack, exclusive acceptance boundary, or validated
+ agent surface exists. The release should make that ceiling impossible to miss. [S3] [S17] [S18] [S32]
+
+ ### Open questions for the human
+
+ 1. Does “next” prioritize a published artifact, the resurrection thesis, or reopening evidence-utility research?
+ 2. Do you control publication rights for the @mrgr npm scope?
+ 3. Can the abandoned Round 5.1 files and private resurrection/fork-5 objects be recovered from another host, bundle, or archive?
+ 4. If H0 is reopened, what minimum paired effect is worth an adapter, and is developer-resolution match still the intended target?
+ 5. Is a public synthetic resurrection proof valuable without the private historical reconstruction?
+
+ ### Critical files
+
+ Planner read order; every file below was opened during this run:
+
+ 1. docs/planning/final/phase-3-h0-evidence-utility/current-state.md
+ 2. evidence/h0/SIGNIFICANCE-2026-08-30T02-54-42-056Z.md
+ 3. evidence/h0/REVIEW-2026-08-31T00-20-20-074Z.md
+ 4. evidence/h0/_aggregate.ts
+ 5. docs/planning/final/reference/dependency-graph.md
+ 6. docs/planning/final/phase-1-m0-core-extraction/publication-rights.md
+ 7. docs/planning/final/phase-1-m0-core-extraction/work-package.md
+ 8. evidence/m0-closure.md
+ 9. packages/core/package.json
+ 10. packages/core/README.md
+ 11. packages/core/src/db/open.ts
+ 12. docs/planning/final/phase-4-m2a-mechanisms/current-state.md
+ 13. docs/planning/final/phase-5-resurrection-proof/current-state.md
+ 14. docs/planning/final/phase-3-h0-evidence-utility/redesign-requirements.md
+ 15. evidence/h0/_baselines.ts
+ 16. README.md
+
+ ### Sources
+
+ - [S1] Read-only Git/runtime frame, 2026-09-01: git rev-parse HEAD, git status --short --branch, git rev-list --left-right --count origin/main...HEAD, git log -20; HEAD 185bc921…, clean, 3 ahead/0 behind main.
+ - [S2] package.json:1-20; pnpm-lock.yaml:12-22,27-41; direct node --version, pnpm --version, git --version.
+ - [S3] README.md:1-47,49-124,126-164,195-198 — capability boundary, status, H0 outcome, surviving core, open questions.
+ - [S4] docs/planning/final/phase-3-h0-evidence-utility/current-state.md:3-17, SHA-256 5d367cc1e9971bba77981451ab26d608dd228f8e9ef5b46dfbd400c78fac58a4 — phase closed, null/validity distinction, stronger-model limit, citation lower bound, single reopen condition.
+ - [S5] evidence/h0/SIGNIFICANCE-2026-08-30T02-54-42-056Z.md:1-159, SHA-256 f4d2d2ee38c5533aa964a2b74e3cf5eb12d2c003bfec17fc40168299ebd40a07 — paired test, results, grader ceiling, break-even degeneracy, validity separation.
+ - [S6] evidence/h0/REVIEW-2026-08-30T02-54-42-056Z.md:1-180, SHA-256 f6af44903d3c558ce18780f3e0b30bd141f6857a6c94895edd4b2ccb4117b245 — binding run identity, machine/human validity, raw hashes, later citation-underflow disclosure.
+ - [S7] evidence/h0/REVIEW-2026-08-31T00-20-20-074Z.md:1-144, SHA-256 d1a80b2d905260cb0c290aba0403267b4684195aa81c2b598c416343517e9232 — stronger-model condition, non-pooling rule, parser flag, citation truncation, raw significance invariance.
+ - [S8] evidence/h0/aggregate-2026-08-31T00-20-20-074Z.json:212-528 and identical aggregate.json; file SHA-256 946674e3f04ff6ebcaad3addecb634abe5a9214360e6096528bd00404fb00044 — exact comparisons, machine invalid, significance null.
+ - [S9] evidence/h0/_aggregate.ts:98-128,313-396,592-618,789-853, SHA-256 2aedb2f7289671973def144a3925417363d8c67636542cf0992bbc8fa8267d00 — scorer and paired-gate mechanism.
+ - [S10] evidence/h0/_h0_runner.ts:170-220,357-384,417-432,563-584, SHA-256 6d7817e7d7f954ec8bfbf8916dd4d4587e43146e2ee6ad8c82a6dab5b0795014 — dependency selection, citation extraction, fixed Mulberry32, record evidence IDs.
+ - [S11] evidence/h0/RETRACTION.json:1-30, SHA-256 cdf295a5de302bdb3eca23c6c748c3d75e21afa92329a041f7037766d662f51a — baseline provenance retraction and preserved-file hashes.
+ - [S12] evidence/h0/REVIEW-2026-08-29.md:3-76 — R1 D1–D5, broken PRNG, 30-jq sample, fabricated IDs, historical denominator/coverage defects.
+ - [S13] docs/planning/final/phase-3-h0-evidence-utility/redesign-requirements.md:5-20 — real preimages, fourth heuristic baseline, paired trials, unresolved ≥N threshold, corpus/pinning constraints.
+ - [S14] docs/planning/final/reference/dependency-graph.md:1-40 — taken null branch, core-alone product, independent M2a path, adapter removed.
+ - [S15] docs/planning/final/phase-1-m0-core-extraction/publication-rights.md:1-15; work-package.md:1-13 — rights done, current-HEAD clean-clone artifact open, exact closure contract.
+ - [S16] evidence/m0-closure.md:1-89, SHA-256 4e2baf934cde82ad3f5410d0abc00e9980c80df1c3cf60f3c45fd7fd075cee14 — stale ed928032… evidence and its explicit limits.
+ - [S17] packages/core/package.json:1-51; packages/core/README.md:1-77; packages/core/src/db/open.ts:1-57 — package 0.1.0, promised files/bins, stale /1 prose, live /2 schema.
+ - [S18] docs/planning/final/phase-4-m2a-mechanisms/current-state.md:1-13 — absent source artifacts, zero arms, no mechanism result.
+ - [S19] docs/planning/final/phase-5-resurrection-proof/current-state.md:1-9 — missing objects, non-vacuous private gate, independent public synthetic gate.
+ - [S20] .do-not-commit/planning/PLAN.md:163-204 — historical census contract, pinned refs/counts/digest; treated as historical, not current authority.
+ - [S21] docs/planning/final/phase-0-frame-and-status/answer-first-verdict.md:5-15; canonical-final-planning-document.md:14-100, canonical SHA-256 690275c3ffc468db6e7a3059370eb3dc5f4bfdc60301e7e4b94bbb8ed128d5b0 — older WP5/WP6 “next” and publication claims.
+ - [S22] NOTICE:30-54 — author attestation and Mergiraf/diff3 license/process boundary.
+ - [S23] evidence/h0/corpus.json:1-30 plus read-only JSONL measurement at HEAD: 1,088 rows/1,050 unique; SHA-256 fa7d989a… jq, deb3431c… cli, cc961def… redis; manifest SHA-256 35305a33….
+ - [S24] Quinn McNemar (1947), “Note on the sampling error of the difference between correlated proportions or percentages,” Psychometrika 12(2):153–157, DOI 10.1007/BF02295996 (https://link.springer.com/article/10.1007/BF02295996), Springer metadata read 2026-09-01.
+ - [S25] Node.js project, node:sqlite API` (https://nodejs.org/api/sqlite.html), “SQLite” and “Class: DatabaseSync,” read 2026-09-01; both marked added in v22.5.0. Page version v26.8.1; version-history statement applies to v22.5.0.
+ - [S26] Hindsight recall, 2026-09-01: memory IDs 1ab91333-a618-4455-a72e-96228a0dac06, 7d36c01b-55d5-486d-8534-3896c0c57239, 3f34019d-5111-491d-accd-63408a9b9a05, b35b5f64-7437-4ca2-9a28-d00ad1e60b4b; historical cwd /home/svnbjrn/rsrch/projects-mrgr. History is corroborative and subordinate to current files.
+ - [S27] Parallel agent evidence: agent://NextAfterH0.H0CurrentCorpus and history://NextAfterH0.H0HistorySources, frame-locked 2026-09-01. Contradictions were rechecked against direct files before use.
+ - [S28] evidence/h0/INVALIDATION-RULE.md:1-39 — any-flag machine rule and recorded 2026-08-30 exception.
+ - [S29] evidence/h0/_baselines.ts:1-130 — exactly three implemented constant baselines; no fourth heuristic.
+ - [S30] Direct Git measurements 2026-09-01: origin/main has 14 DB source and 18 DB test paths; git blame README.md:38-44 dates “survey / merge-base census | next” to initial commit 663d1e6 on 2026-08-27.
+ - [S31] npm registry request https://registry.npmjs.org/@mrgr%2fcore, read 2026-09-01, HTTP 404. This proves no public metadata was returned, not scope authorization.
+ - [S32] docs/adr/00-scope-and-verdict.md:1-70 — no-invention boundary, implemented/unimplemented scope, developer output not truth.
+ - [S33] docs/planning/final/reference/committed-recommendations.md:1-35 — canonical effort bands (M0 small, M2a 5–10 days, resurrection 4–7 days) and skip rules; ordering claims re-evaluated against current blockers.
+
+ ### Verification leads
+
+ - [UNVERIFIED] npm authorization: authenticated scope access; registry 404 is not enough.
+ - [UNVERIFIED] external provenance: search known archives/other hosts for Round 5.1 files, five resurrection SHAs, intermediate tree 2e393f45, and fork-5 refs beadb0e7, f2a5ecc6, 675a7784.
+ - [UNVERIFIED] Node floor behavior: exercise the packed package on Node 22.5, not only current Node 25.1.
+ - [UNVERIFIED] consumer value: one external repository/user smoke before calling the package useful beyond its authors.
+ - Low-confidence effort estimates: timebox and revise after the release-frame capture or provenance search exposes actual work.
+
+ Meta-Observation
+
+ The surprise is not that H0 returned null; it is that the project correctly discovered a null while its scorer made a positive impossible, then used that scientifically weak result to make a defensible product decision. Those are compatible only if the language stays exact: STOP is a portfolio commitment, not
+ evidence that context fails. Later work also contradicted the planning corpus in both directions: the stronger model removed schema sloppiness but could not escape the ceiling; mrgr-db/2 reached origin/main even though canonical branch prose says it did not; and the root README’s “census next” marker predates H0
+ rather than following it. [UNVERIFIED] items remain npm authorization and recovery of external refs/artifacts. Overall confidence is high that the next project deliverable should be the core-only release candidate, high that unchanged H0 reruns are worthless, medium on publication effort, and low on the
+ availability/effort of historical artifact recovery. The LLM’s dangerous bias here is narrative repair: smoothing machine-invalid into valid, old defects into hallucinations, or a broken experiment into a clean negative. The guard is mechanical provenance plus two-layer verdicts—preserve what the code computed,
+ preserve what review overrode, and never let the product recommendation masquerade as the scientific result.

@@ -221,6 +221,15 @@ export function snapshotFiles(ws, globs) {
       const rel = path.relative(ws, full).split(path.sep).join('/');
       if (ent.isDirectory()) {
         if (ent.name === '.git') continue;
+        if (rel === '.impeccable/live/locks' || rel.endsWith('/.impeccable/live/locks')) {
+          // Names are sha256(absolute source path).slice(0, 24): stable per
+          // machine/checkout, but the oracle stages every case into a fresh
+          // random temp dir, so the hash (and therefore the filename) differs
+          // on every run. The lock file's content is diagnostic-only (nothing
+          // reads it back to decide behavior), so it is never part of the
+          // observable contract a golden should pin.
+          continue;
+        }
         if (ent.name === 'node_modules') {
           // Only the live-mode preview tree is ours; never walk installed or
           // symlinked packages.

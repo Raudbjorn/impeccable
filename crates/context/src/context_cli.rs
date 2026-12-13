@@ -7,6 +7,7 @@ use crate::staleness::{collect_boot_findings, design_sidecar_candidates_for, Boo
 use crate::staleness_notice::{build_staleness_directive, filter_fresh_findings, staleness_check_disabled};
 use crate::target_args::{has_target_option, parse_target_options, TargetOptions};
 use crate::util::*;
+use impeccable_comp_verbs::build_phase::comp_round_open;
 use impeccable_common::Io;
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -170,6 +171,32 @@ fn append_build_path_directive(parts: &mut Vec<String>, ctx: &Ctx, cwd: &str) {
     for root in &roots {
         if let Some((value, source)) = read_build_path_at(root) {
             parts.push(format!("BUILD_PATH_DEFAULT: {} (from {}). Author direction and surface rounds with this as buildPath.value and toggle: true; a flip on the page binds that session only and is never written back, because a default is already recorded here. New-work's one-time offer to record a flipped value applies only where no default exists, which is why you are not seeing this line on those projects.", value, source));
+            return;
+        }
+    }
+}
+
+/// JS: appendCompRoundOpenDirective(parts, ctx). Warns at boot when a
+/// comp-led build has a direction chosen but the comp/spec/plates/hero gates
+/// were never closed, so an agent that only reads the boot directive (not
+/// `detect`'s stderr) still sees it before writing page code.
+fn append_comp_round_open_directive(parts: &mut Vec<String>, ctx: &Ctx, cwd: &str) {
+    let mut roots: Vec<String> = Vec::new();
+    for r in [if ctx.project_root.is_empty() { cwd } else { &ctx.project_root }, &ctx.repo_root] {
+        if r.is_empty() {
+            continue;
+        }
+        let a = jsp::resolve(r, &[]);
+        if !roots.contains(&a) {
+            roots.push(a);
+        }
+    }
+    for root in &roots {
+        if let Some(open) = comp_round_open(root) {
+            parts.push(format!(
+                "COMP_ROUND_OPEN: {}. On a comp-led build no page code is written before build-phase closes the comps, spec, plates, and hero gates; run `impeccable build-phase status` and follow its NEXT line. A page written past an open round is what the finish reviewer sends back.",
+                open.reason
+            ));
             return;
         }
     }
@@ -641,6 +668,7 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
         append_detector_fallback(&mut parts, &ctx, &cwd, &env, &provider);
         append_image_gen_directive(&mut parts, &env, &provider);
         append_build_path_directive(&mut parts, &ctx, &cwd);
+        append_comp_round_open_directive(&mut parts, &ctx, &cwd);
         append_autonomy_counter_directive(&mut parts);
         append_subagent_authorization_directive(&mut parts);
         if should_warn_missing_target(&ctx, target_provided, target_exists) {
@@ -663,6 +691,7 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
     append_detector_fallback(&mut parts, &ctx, &cwd, &env, &provider);
     append_image_gen_directive(&mut parts, &env, &provider);
     append_build_path_directive(&mut parts, &ctx, &cwd);
+    append_comp_round_open_directive(&mut parts, &ctx, &cwd);
     append_autonomy_counter_directive(&mut parts);
     append_subagent_authorization_directive(&mut parts);
     if should_warn_missing_target(&ctx, target_provided, target_exists) {
