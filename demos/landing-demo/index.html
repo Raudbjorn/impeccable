@@ -1,309 +1,113 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Lumina — Intelligent workflows for modern product teams</title>
-<link rel="icon" href="data:," />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --cream: #faf6ef;
-    --cream-warm: #f4ebdc;
-    --peach: #f6dfcb;
-    --ink: #1f1a15;
-    --soft: #5b4f44;
-    --line: #e6dccb;
-    --accent: #c8552b;
-    --accent-deep: #a8431f;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    font-family: 'Inter', system-ui, sans-serif;
-    color: var(--ink);
-    background: var(--cream);
-    -webkit-font-smoothing: antialiased;
-    line-height: 1.55;
-  }
-  .serif { font-family: 'Fraunces', Georgia, serif; font-optical-sizing: auto; }
-
-  /* Nav */
-  .nav {
-    position: sticky; top: 0; z-index: 10;
-    backdrop-filter: blur(10px);
-    background: rgba(250, 246, 239, 0.85);
-    border-bottom: 1px solid var(--line);
-  }
-  .nav-inner {
-    max-width: 1180px; margin: 0 auto;
-    padding: 18px 32px;
-    display: flex; align-items: center; gap: 40px;
-  }
-  .logo {
-    font-family: 'Fraunces', Georgia, serif;
-    font-weight: 600; font-size: 22px;
-    letter-spacing: -0.01em;
-  }
-  .logo-dot {
-    display: inline-block; width: 8px; height: 8px;
-    background: var(--accent); border-radius: 50%;
-    margin-right: 8px; vertical-align: middle;
-  }
-  .nav-links { display: flex; gap: 28px; font-size: 14px; }
-  .nav-links a { color: var(--soft); text-decoration: none; }
-  .nav-cta { margin-left: auto; display: flex; gap: 16px; align-items: center; }
-  .nav-cta a:not(.pill) { font-size: 14px; color: var(--soft); text-decoration: none; }
-  .pill {
-    background: var(--ink); color: var(--cream);
-    padding: 9px 18px; border-radius: 999px;
-    font-weight: 500; font-size: 14px;
-  }
-
-  /* Hero */
-  .hero {
-    background: linear-gradient(180deg, var(--cream) 0%, var(--peach) 100%);
-    padding: 120px 32px 140px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .eyebrow {
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent-deep);
-    margin-bottom: 32px;
-  }
-  .h1 {
-    font-family: 'Fraunces', Georgia, serif;
-    font-weight: 400;
-    font-size: clamp(48px, 7vw, 88px);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    max-width: 920px;
-    margin: 0 auto 28px;
-  }
-  .h1 em { font-style: italic; color: var(--accent-deep); }
-  .lede {
-    font-size: 20px;
-    color: var(--soft);
-    max-width: 620px;
-    margin: 0 auto 44px;
-  }
-  .ctas { display: flex; gap: 16px; justify-content: center; margin-bottom: 48px; }
-  .btn {
-    padding: 14px 28px;
-    border-radius: 999px;
-    font-weight: 500;
-    font-size: 15px;
-    text-decoration: none;
-    display: inline-flex; align-items: center; gap: 8px;
-    transition: transform 0.15s ease;
-  }
-  .btn-primary { background: var(--ink); color: var(--cream); }
-  .btn-ghost { color: var(--ink); border: 1px solid var(--ink); }
-  .btn:hover { transform: translateY(-1px); }
-  .trust { font-size: 13px; color: var(--soft); }
-  .trust strong { color: var(--ink); font-weight: 600; }
-
-  /* Logo strip */
-  .logos {
-    padding: 56px 32px;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    background: var(--cream);
-  }
-  .logos-inner {
-    max-width: 1100px; margin: 0 auto;
-    display: flex; justify-content: space-between; align-items: center;
-    flex-wrap: wrap; gap: 32px;
-    font-family: 'Fraunces', Georgia, serif;
-    font-style: italic; font-size: 22px; color: var(--soft);
-  }
-
-  /* Features */
-  .features {
-    padding: 120px 32px;
-    max-width: 1180px;
-    margin: 0 auto;
-  }
-  .features-head {
-    text-align: center;
-    max-width: 720px;
-    margin: 0 auto 80px;
-  }
-  .features-head h2 {
-    font-family: 'Fraunces', Georgia, serif;
-    font-weight: 400;
-    font-size: clamp(36px, 4.5vw, 52px);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    margin: 0 0 20px;
-  }
-  .features-head p { font-size: 18px; color: var(--soft); margin: 0; }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 32px;
-  }
-  .card {
-    background: var(--cream-warm);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 40px 32px;
-    text-align: center;
-  }
-  .icon {
-    width: 56px; height: 56px;
-    border-radius: 14px;
-    background: var(--cream);
-    border: 1px solid var(--line);
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 28px;
-    margin-bottom: 24px;
-  }
-  .card h3 {
-    font-family: 'Fraunces', Georgia, serif;
-    font-weight: 500;
-    font-size: 22px;
-    margin: 0 0 12px;
-    letter-spacing: -0.01em;
-  }
-  .card p {
-    font-size: 15px;
-    color: var(--soft);
-    margin: 0;
-  }
-
-  /* CTA */
-  .cta-section {
-    background: var(--ink);
-    color: var(--cream);
-    padding: 120px 32px;
-    text-align: center;
-  }
-  .cta-section h2 {
-    font-family: 'Fraunces', Georgia, serif;
-    font-weight: 400;
-    font-size: clamp(36px, 5vw, 60px);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    margin: 0 0 20px;
-    max-width: 720px;
-    margin-left: auto; margin-right: auto;
-  }
-  .cta-section p {
-    font-size: 18px;
-    color: rgba(250, 246, 239, 0.7);
-    margin: 0 auto 40px;
-    max-width: 540px;
-  }
-  .cta-section .btn-primary {
-    background: var(--cream);
-    color: var(--ink);
-  }
-
-  /* Footer */
-  .footer {
-    padding: 40px 32px;
-    text-align: center;
-    font-size: 13px;
-    color: var(--soft);
-    border-top: 1px solid var(--line);
-    background: var(--cream);
-  }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Explore Lumina: a working brief, a planning notebook, and a clear next step for your product team." />
+  <title>Lumina — Make room for the work</title>
+  <link rel="icon" href="data:," />
+  <link rel="preload" href="/fonts/manrope-variable.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="module" src="/main.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <header class="site-header wrap">
+    <a class="wordmark" href="#top" aria-label="Lumina home"><span class="brand-mark" aria-hidden="true"></span>lumina</a>
+    <nav aria-label="Main navigation">
+      <a href="#workspace">The workspace</a>
+      <a href="#approach">The approach</a>
+    </nav>
+    <span class="demo-label">An interactive product concept</span>
+  </header>
 
-<nav class="nav">
-  <div class="nav-inner">
-    <div class="logo"><span class="logo-dot"></span>Lumina</div>
-    <div class="nav-links">
-      <a href="#">Product</a>
-      <a href="#">Solutions</a>
-      <a href="#">Pricing</a>
-      <a href="#">Customers</a>
-      <a href="#">Docs</a>
-    </div>
-    <div class="nav-cta">
-      <a href="#">Sign in</a>
-      <a href="#" class="pill">Get started</a>
-    </div>
-  </div>
-</nav>
+  <main id="top">
+    <section class="hero wrap" aria-labelledby="headline">
+      <h1 id="headline">Less handoff.<br /><span>More headway.</span></h1>
+      <div class="hero-aside">
+        <p>A place for product teams to turn a loose brief into a clear next step. Think it through. Shape the work. Keep moving.</p>
+        <a class="text-link" href="#workspace">Put a brief on the desk</a>
+        <p class="hero-note">Try the idea, right here. No account needed.</p>
+      </div>
+    </section>
 
+    <section class="workspace wrap" id="workspace" aria-labelledby="workspace-title">
+      <div class="workspace-heading">
+        <h2 id="workspace-title">A little less abstract.</h2>
+        <span class="local-label"><span aria-hidden="true"></span>Local interactive demo</span>
+      </div>
+      <div class="desk" id="desk">
+        <div class="desk-toolbar">
+          <div class="mode-controls" role="group" aria-label="Workspace mode">
+            <button type="button" id="workflow-mode" aria-pressed="true" aria-controls="workflow-panel notebook-panel">Production desk</button>
+            <button type="button" id="notebook-mode" aria-pressed="false" aria-controls="workflow-panel notebook-panel">Planning notebook</button>
+          </div>
+          <span class="desk-hint" id="mode-hint">From intent to next step</span>
+        </div>
 
+        <div class="desk-body">
+          <form class="brief-pane" id="brief-form">
+            <div class="pane-heading"><h3>Your starting point</h3><button class="quiet-button" type="button" id="load-example">Load example</button></div>
+            <label for="brief">What are you working on?</label>
+            <textarea id="brief" name="brief" rows="4" maxlength="600" required aria-describedby="brief-help brief-error">Help new teammates find their first task without asking in Slack.</textarea>
+            <p class="field-help" id="brief-help">A rough idea is enough. Keep it to one problem.</p>
+            <p class="field-error" id="brief-error" role="alert" hidden>Write a short brief first, then build your plan.</p>
+            <label for="work-type">What kind of work?</label>
+            <select id="work-type" name="work-type">
+              <option value="feature">Shape a feature</option>
+              <option value="fix">Fix a rough edge</option>
+              <option value="research">Explore a question</option>
+            </select>
+            <div class="brief-actions">
+              <button class="primary-button" type="submit">Build a starting plan</button>
+              <p>Uses a local template, not an AI response.</p>
+            </div>
+            <div class="brief-footnote"><span class="small-rule" aria-hidden="true"></span>Your decisions stay yours.<br />Nothing is submitted to a service.</div>
+          </form>
 
+          <section class="output-pane" id="workflow-panel" aria-labelledby="plan-heading">
+            <div class="pane-heading"><h3 id="plan-heading" tabindex="-1">The next steps</h3><span class="sample-label" id="plan-state">Example plan</span></div>
+            <p class="plan-title" id="plan-title">Help new teammates find their first task without asking in Slack.</p>
+            <p class="plan-context" id="plan-context">A starting checklist for shaping a feature. Review it before acting.</p>
+            <div id="plan-steps" class="plan-steps"></div>
+            <div class="plan-notes" id="plan-notes" hidden>
+              <h4>From your notebook</h4>
+              <p id="plan-observations"></p>
+              <p id="plan-questions"></p>
+            </div>
+            <div class="plan-actions">
+              <span id="progress" aria-live="polite">0 of 3 steps checked</span>
+              <button type="button" class="copy-button" id="copy-plan">Copy plan</button>
+            </div>
+            <p class="action-status" id="copy-status" role="status"></p>
+          </section>
 
+          <section class="notebook-pane" id="notebook-panel" aria-labelledby="notebook-heading" hidden>
+            <div class="pane-heading"><h3 id="notebook-heading" tabindex="-1">Leave room to think.</h3><span class="sample-label">Working notes</span></div>
+            <p class="notebook-intro">Before the next step, a better question. Keep observations separate from assumptions.</p>
+            <label for="observations">What do you know?</label>
+            <textarea id="observations" rows="3" maxlength="1200" placeholder="An observation, a constraint, something you heard…"></textarea>
+            <label for="questions">What needs exploring?</label>
+            <textarea id="questions" rows="3" maxlength="1200" placeholder="An open question, a design direction, something to test…"></textarea>
+            <div class="notebook-footer"><p>Bring the context with you.</p><button type="button" class="copy-button" id="use-notes">Use notes in plan</button></div>
+          </section>
+        </div>
+        <div class="desk-footer"><span>Brief <span aria-hidden="true">/</span> Explore <span aria-hidden="true">/</span> Plan</span><span>Kept in this page until you reload.</span></div>
+      </div>
+      <p class="workspace-caption">Real controls. Illustrative output. A small way to experience the idea behind Lumina.</p>
+      <noscript><p class="field-error">Enable JavaScript to edit the plan and use the notebook. This example runs entirely in your browser.</p></noscript>
+    </section>
 
-<section class="hero">
-  <div class="eyebrow">AI-native workflows</div>
-  <h1 class="h1">Build faster with <em>intelligent</em> workflows for modern teams</h1>
-  <p class="lede">The all-in-one platform that helps product teams ship better software in record time. Powered by AI, designed for humans.</p>
-  <div class="ctas">
-    <a href="#" class="btn btn-primary">Start free trial →</a>
-    <a href="#" class="btn btn-ghost">Watch demo</a>
-  </div>
-  <div class="trust">Trusted by <strong>10,000+</strong> forward-thinking teams worldwide</div>
-</section>
+    <section class="approach wrap" id="approach" aria-labelledby="approach-heading">
+      <div class="approach-intro"><h2 id="approach-heading">Keep the thinking<br />close to the doing.</h2><p>Tools can hold the process.<br />People should hold the judgment.</p></div>
+      <div class="principles">
+        <article><h3>Start with the actual problem.</h3><p>A brief, in your words. Enough context to begin without turning the setup into another project.</p></article>
+        <article><h3>Make space for uncertainty.</h3><p>Move into the notebook when you need to plan, design, or explore. The open questions belong with the work.</p></article>
+        <article><h3>Leave with something usable.</h3><p>Review the starting checklist, mark your progress, and copy the plan with your notes. You decide what happens next.</p></article>
+      </div>
+    </section>
+  </main>
 
-
-
-
-
-<section class="logos">
-  <div class="logos-inner">
-    <span>Northwind</span>
-    <span>Halcyon</span>
-    <span>Meridian</span>
-    <span>Fieldnote</span>
-    <span>Atlas &amp; Co.</span>
-    <span>Verity</span>
-  </div>
-</section>
-
-<section class="features">
-  <div class="features-head">
-    <h2>Everything you need to ship great products</h2>
-    <p>One platform. Endless possibilities. Built for teams who care about craft.</p>
-  </div>
-
-  <div class="grid">
-    <div class="card">
-      <div class="icon">⚡</div>
-      <h3>Lightning Fast</h3>
-      <p>Move from idea to production in minutes, not months. Our AI handles the heavy lifting so you can focus on what matters.</p>
-    </div>
-    <div class="card">
-      <div class="icon">🔒</div>
-      <h3>Enterprise Secure</h3>
-      <p>SOC 2 compliant infrastructure with end-to-end encryption. Your data is safe, always.</p>
-    </div>
-    <div class="card">
-      <div class="icon">📈</div>
-      <h3>Built to Scale</h3>
-      <p>From your first prototype to millions of users — Lumina grows with your team without breaking a sweat.</p>
-    </div>
-  </div>
-
-</section>
-
-
-<section class="cta-section">
-  <h2>Ready to transform how your team builds?</h2>
-  <p>Join thousands of teams already shipping faster with Lumina.</p>
-  <a href="#" class="btn btn-primary">Start your free trial →</a>
-</section>
-
-
-<footer class="footer">
-  © 2026 Lumina, Inc. — Crafted with care in San Francisco.
-</footer>
-
+  <footer class="site-footer wrap"><a class="wordmark" href="#top">lumina</a><p>A concept for AI-native product work.</p><a href="#workspace">Back to the desk</a></footer>
 </body>
 </html>

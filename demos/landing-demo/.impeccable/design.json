@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-11T00:01:31.943Z",
+  "title": "Design System: Lumina",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Production cobalt"
+      },
+      "olive": {
+        "role": "primary",
+        "displayName": "Notebook olive"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Desk white"
+      },
+      "note-paper": {
+        "role": "neutral",
+        "displayName": "Notebook paper"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Production ink"
+      },
+      "note-ink": {
+        "role": "neutral",
+        "displayName": "Notebook ink"
+      },
+      "error": {
+        "role": "secondary",
+        "displayName": "Validation error"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline; both modes retain Manrope."
+      },
+      "plan-title": {
+        "displayName": "Plan title",
+        "purpose": "User brief in output; 1.25rem at max-width 700px."
+      },
+      "small": {
+        "displayName": "Supporting copy",
+        "purpose": "Help, status, descriptions and notebook annotations."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "reveal-plan",
+        "value": "260ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Updated plan title clips from inset(0 0 80% 0) to inset(0); disabled with prefers-reduced-motion."
+      },
+      {
+        "name": "anchor-scroll",
+        "value": "smooth",
+        "purpose": "Anchor and mobile notebook navigation; auto or instant with reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "1000px"
+      },
+      {
+        "name": "mobile",
+        "value": "700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Production action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Full-width action in the shared brief pane; notebook mode overrides its accent to olive.",
+      "html": "<button class=\"ds-primary\">Build a starting plan</button>",
+      "css": ".ds-primary{font:700 var(--small,0.8125rem)/1.6 Manrope,sans-serif;border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;width:100%;padding:12px 18px;border:1px solid var(--accent,#254ddb);background:var(--accent,#254ddb);color:var(--paper,#ffffff)}.ds-primary:hover{background:var(--accent-hover,#1839b2)}.ds-primary:focus-visible,.ds-copy:focus-visible,.ds-mode:focus-visible,.ds-note:focus-visible{outline:3px solid var(--accent,#254ddb);outline-offset:4px}"
+    },
+    {
+      "name": "Copy action",
+      "kind": "button",
+      "refersTo": "button-copy",
+      "description": "Quiet outlined action with visible busy and keyboard states.",
+      "html": "<button class=\"ds-copy\">Copy plan</button>",
+      "css": ".ds-copy{font:700 var(--small,0.8125rem)/1.6 Manrope,sans-serif;border-radius:4px;cursor:pointer;min-height:44px;padding:10px 16px;border:1px solid var(--line,#dce2e9);background:var(--paper,#ffffff);color:var(--ink,#17212d)}.ds-copy:hover{border-color:var(--accent,#254ddb);color:var(--accent,#254ddb)}.ds-copy:disabled{cursor:wait;opacity:.6}.ds-primary:focus-visible,.ds-copy:focus-visible,.ds-mode:focus-visible,.ds-note:focus-visible{outline:3px solid var(--accent,#254ddb);outline-offset:4px}"
+    },
+    {
+      "name": "Notebook mode selected",
+      "kind": "button",
+      "refersTo": "mode-selected-notebook",
+      "description": "Selected task mode. The surrounding desk keeps its shared white brief pane.",
+      "html": "<div class=\"ds-notebook\"><button class=\"ds-mode\" aria-pressed=\"true\">Planning notebook</button></div>",
+      "css": ".ds-notebook{--accent:var(--olive,#4d6038);--accent-hover:#37472a;padding:12px 24px;background:var(--note-paper,#f6f5ee)}.ds-mode{font:700 var(--small,0.8125rem)/1.6 Manrope,sans-serif;border-radius:4px;cursor:pointer;min-height:44px;padding:10px 16px;border:1px solid transparent;background:var(--olive,#4d6038);color:var(--paper,#ffffff)}.ds-primary:focus-visible,.ds-copy:focus-visible,.ds-mode:focus-visible,.ds-note:focus-visible{outline:3px solid var(--accent,#254ddb);outline-offset:4px}"
+    },
+    {
+      "name": "Notebook writing field",
+      "kind": "input",
+      "refersTo": "notebook-field",
+      "description": "Quiet, labeled writing space for an observation or open question; ordinary ink is retained for typed text.",
+      "html": "<div class=\"ds-notebook\"><label class=\"ds-label\" for=\"ds-observation\">What do you know?</label><textarea class=\"ds-note\" id=\"ds-observation\" rows=\"3\" maxlength=\"1200\" placeholder=\"An observation, a constraint, something you heard…\"></textarea></div>",
+      "css": ".ds-notebook{--accent:var(--olive,#4d6038);padding:30px 32px;background:var(--note-paper,#f6f5ee);color:var(--note-ink,#343c2e)}.ds-label{display:block;margin-bottom:10px;font:700 var(--small,0.8125rem)/1.6 Manrope,sans-serif;color:var(--olive,#4d6038)}.ds-note{display:block;width:100%;min-height:112px;resize:vertical;margin-bottom:24px;padding:4px 0 12px;border:0;border-bottom:1px solid var(--olive,#4d6038);border-radius:0;background:transparent;color:var(--ink,#17212d);caret-color:var(--accent);font:400 var(--body,1rem)/1.65 Manrope,sans-serif}.ds-note::placeholder{color:#65705a;opacity:1}.ds-primary:focus-visible,.ds-copy:focus-visible,.ds-mode:focus-visible,.ds-note:focus-visible{outline:3px solid var(--accent,#254ddb);outline-offset:4px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Production desk, field notebook.",
+    "overview": "The main surface is a working desk: white, ink, cobalt, clear rules and useful controls. Planning, design and exploration use a quieter field notebook with paper, olive annotations and open writing space. The notebook is a task mode inside the desk, not a site-wide theme. Both retain the same Manrope typography and reading order.\n\nThis records the finished `index.html`, `style.css` and `main.js`. The paired directions were explicitly selected by the user from the local, machine-authored and machine-reviewed Compose catalog; no external quality-card authority is implied. The surface brief retains selection provenance.\n\n",
+    "keyCharacteristics": [
+      "Flush-left type and functional, ruled working surfaces.",
+      "Cobalt for production; olive and paper for exploration.",
+      "One self-hosted type family, flat depth and compact controls."
+    ],
+    "rules": [
+      {
+        "name": "The Task-Scoped Color Rule",
+        "body": "Keep notebook changes within the desk: its toolbar becomes note paper and its controls use olive, while the page and shared brief stay white. Notebook input text retains ordinary ink; its headings use note ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The One-Family Rule",
+        "body": "Change hierarchy with Manrope's size and weight; the notebook does not introduce a serif or handwriting face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Surface Rule",
+        "body": "Use boundaries and surface tone to organize work; do not add soft elevation to this flat system.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve the production/notebook scope and shared typography.",
+      "Do keep labels, visible focus, native controls and textual state feedback.",
+      "Do use rules, alignment and tone to distinguish working regions.",
+      "Do retain the self-hosted Manrope asset and its license."
+    ],
+    "donts": [
+      "Don't restore the discarded cream/Fraunces/peach identity or pill controls.",
+      "Don't add decorative gradient text, glass backdrops or soft surface shadows.",
+      "Don't turn notebook planning into a global theme switch or imply notes persist beyond reload."
+    ]
+  }
+}

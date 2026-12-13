@@ -160,3 +160,5 @@ tmp/
 build-picker/
 skill/scripts/picker/
 __pycache__/
+
+.do-not-commit/
